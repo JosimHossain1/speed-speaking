@@ -11,6 +11,7 @@ build/
 *.tsbuildinfo
 .turbo/
 next-env.d.ts
+frontend/AGENTS.md
 
 # Environment variables
 .env
