@@ -4,6 +4,9 @@ import {
   SPEED_PROFILES,
   calculatePlannedRounds,
   calculateRoundDuration,
+  chunkSentence,
+  maskTokenForRound,
+  splitParagraphIntoSentences,
   tokenizeSentence,
   type ClockAdapter,
   type SessionSummary,
@@ -258,5 +261,57 @@ describe("ProgressiveSpeedEngine", () => {
     expect(engine.getSnapshot().completedRounds).toBe(0);
 
     engine.destroy();
+  });
+
+  it("chunks sentences naturally by phrase size and exposes nextWord preview", () => {
+    const chunks = chunkSentence(
+      "Actually, I want to improve my English speaking skills.",
+      2
+    );
+    expect(chunks[0]).toBe("Actually,");
+    expect(chunks.length).toBeLessThan(9);
+
+    const fake = createFakeClock(0);
+    const engine = new ProgressiveSpeedEngine(
+      {
+        sentence: "Speak clearly every single day.",
+        initialDurationMs: 1000,
+        reductionMs: 200,
+        minDurationMs: 200,
+        maxRounds: 5,
+        difficulty: "INTERMEDIATE",
+        chunkSize: 2,
+        autoPauseOnHidden: false,
+      },
+      {},
+      fake.clock
+    );
+    engine.start();
+    expect(engine.getSnapshot().currentWord).toBe("Speak clearly");
+    expect(engine.getSnapshot().nextWord).toBe("every single day.");
+    engine.destroy();
+  });
+
+  it("splits pasted paragraphs into sentences and applies progressive blind masking", () => {
+    const sentences = splitParagraphIntoSentences(
+      "Good morning everyone. Today I want to share three lessons! Are you ready?"
+    );
+    expect(sentences).toEqual([
+      "Good morning everyone.",
+      "Today I want to share three lessons!",
+      "Are you ready?",
+    ]);
+
+    expect(maskTokenForRound("skills.", 1, 2, true).isMasked).toBe(false);
+    expect(maskTokenForRound("skills.", 1, 3, true)).toEqual({
+      display: "____.",
+      isMasked: true,
+      maskRatio: 0.34,
+    });
+    expect(maskTokenForRound("English", 0, 7, true)).toEqual({
+      display: "____",
+      isMasked: true,
+      maskRatio: 1,
+    });
   });
 });

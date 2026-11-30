@@ -10,6 +10,8 @@ export type EnginePhase =
 
 export type PauseReason = "manual" | "visibility" | null;
 
+export type ChunkSize = 1 | 2 | 3;
+
 export interface SpeedProfilePreset {
   id: Difficulty;
   name: string;
@@ -57,6 +59,7 @@ export interface SpeedEngineConfig {
   minDurationMs: number;
   maxRounds: number;
   difficulty: Difficulty;
+  chunkSize?: ChunkSize;
   roundTransitionMs?: number;
   stopAtMinDuration?: boolean;
   /**
@@ -99,7 +102,9 @@ export interface SpeedEngineSnapshot {
   pauseReason: PauseReason;
   sentence: string;
   words: string[];
+  chunkSize: ChunkSize;
   currentWord: string;
+  nextWord: string | null;
   currentWordIndex: number; // 0-based
   totalWords: number;
   currentRound: number; // 1-based

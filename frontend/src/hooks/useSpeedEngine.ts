@@ -34,6 +34,7 @@ export function useSpeedEngine({
   const minDurationMs = config?.minDurationMs ?? 200;
   const maxRounds = config?.maxRounds ?? 20;
   const difficulty = config?.difficulty ?? "INTERMEDIATE";
+  const chunkSize = config?.chunkSize ?? 1;
   const roundTransitionMs = config?.roundTransitionMs ?? 0;
   const stopAtMinDuration = config?.stopAtMinDuration ?? true;
   const continuousAtMinDuration = config?.continuousAtMinDuration ?? true;
@@ -50,6 +51,7 @@ export function useSpeedEngine({
         minDurationMs,
         maxRounds,
         difficulty,
+        chunkSize,
         roundTransitionMs,
         stopAtMinDuration,
         continuousAtMinDuration,
@@ -81,6 +83,7 @@ export function useSpeedEngine({
     minDurationMs,
     maxRounds,
     difficulty,
+    chunkSize,
     roundTransitionMs,
     stopAtMinDuration,
     continuousAtMinDuration,

@@ -1,7 +1,7 @@
 import {
   calculatePlannedRounds,
   calculateRoundDuration,
-  tokenizeSentence,
+  chunkSentence,
 } from "./tokenizer";
 import type {
   ClockAdapter,
@@ -96,13 +96,14 @@ export class ProgressiveSpeedEngine {
       minDurationMs: safeMin,
       maxRounds: safeMaxRounds,
       difficulty: config.difficulty,
+      chunkSize: config.chunkSize ?? 1,
       roundTransitionMs: config.roundTransitionMs ?? 0,
       stopAtMinDuration: config.stopAtMinDuration ?? true,
       continuousAtMinDuration: config.continuousAtMinDuration ?? true,
       autoPauseOnHidden: config.autoPauseOnHidden ?? true,
     };
 
-    this.words = tokenizeSentence(this.config.sentence);
+    this.words = chunkSentence(this.config.sentence, this.config.chunkSize);
     if (this.words.length === 0) {
       throw new Error("ProgressiveSpeedEngine requires a non-empty sentence.");
     }
@@ -170,13 +171,22 @@ export class ProgressiveSpeedEngine {
               this.plannedTotalRounds
           );
 
+    const nextWordIndex =
+      this.currentWordIndex + 1 < this.words.length
+        ? this.currentWordIndex + 1
+        : hasNextRound
+          ? 0
+          : null;
+
     return {
       phase: this.phase,
       previousActivePhase: this.previousActivePhase,
       pauseReason: this.pauseReason,
       sentence: this.config.sentence,
       words: this.words,
+      chunkSize: this.config.chunkSize,
       currentWord: this.words[this.currentWordIndex] ?? this.words[0],
+      nextWord: nextWordIndex !== null ? this.words[nextWordIndex] ?? null : null,
       currentWordIndex: this.currentWordIndex,
       totalWords: this.words.length,
       currentRound: this.currentRound,
