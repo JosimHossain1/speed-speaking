@@ -62,22 +62,21 @@ export default function TopicsPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-10 sm:py-14 space-y-8">
+      <div className="mx-auto max-w-5xl px-4 sm:px-6 py-10 sm:py-12 space-y-7">
         <PageHeader
-          eyebrow="Topic Library"
-          title="Choose a speaking domain"
-          description="Every topic includes curated, natural English sentences across Beginner, Intermediate, and Advanced lengths."
+          title="Topics"
+          description="Pick any domain to start speaking."
           action={
             user ? (
               <Button onClick={() => setModalOpen(true)}>
                 <Plus className="h-4 w-4" />
-                Add Custom Sentence
+                Add Sentence
               </Button>
             ) : (
               <Link href="/auth/signup">
                 <Button variant="outline">
                   <Plus className="h-4 w-4" />
-                  Sign up to save custom sentences
+                  Custom Sentences
                 </Button>
               </Link>
             )
