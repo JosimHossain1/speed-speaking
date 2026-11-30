@@ -12,9 +12,11 @@ import {
   Play,
   Sparkles,
   TrendingUp,
+  Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { DailyPracticeBanner } from "@/components/analytics/DailyPracticeBanner";
+import { DailySprintCard } from "@/components/analytics/DailySprintCard";
 import { RecommendedTopicsCard } from "@/components/analytics/RecommendedTopicsCard";
 import { SessionHistoryItem } from "@/components/practice/SessionHistoryItem";
 import { TopicCard } from "@/components/topics/TopicCard";
@@ -113,6 +115,12 @@ export default function DashboardPage() {
                     Start Practicing
                   </Button>
                 </Link>
+                <Link href="/practice/quick-response">
+                  <Button size="lg" variant="outline">
+                    <Zap className="h-4 w-4 text-amber-500" />
+                    Quick Response
+                  </Button>
+                </Link>
                 <Link href="/auth/signup">
                   <Button size="lg" variant="outline">
                     Create Free Account
@@ -121,6 +129,8 @@ export default function DashboardPage() {
               </div>
             }
           />
+
+          <DailySprintCard />
 
           <Card className="p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-zinc-900/70">
             <div className="flex items-start gap-3.5">
@@ -173,16 +183,26 @@ export default function DashboardPage() {
           title={`Welcome back, ${user.name.split(" ")[0]}`}
           description="Consistency builds effortless speaking fluency. Ready for a quick progressive round?"
           action={
-            <Link href="/practice/setup">
-              <Button size="lg">
-                <Play className="h-4 w-4" />
-                Start Practicing
-              </Button>
-            </Link>
+            <div className="flex flex-wrap gap-2.5">
+              <Link href="/practice/quick-response">
+                <Button size="lg" variant="outline">
+                  <Zap className="h-4 w-4 text-amber-500" />
+                  Quick Response
+                </Button>
+              </Link>
+              <Link href="/practice/setup">
+                <Button size="lg">
+                  <Play className="h-4 w-4" />
+                  Start Practicing
+                </Button>
+              </Link>
+            </div>
           }
         />
 
         {error && <Alert variant="error">{error}</Alert>}
+
+        <DailySprintCard />
 
         <DailyPracticeBanner dailyStats={overview?.dailyStats} />
 

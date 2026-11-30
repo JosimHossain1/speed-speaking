@@ -40,8 +40,8 @@ export function RecommendedTopicsCard({
                   {topic.name}
                 </p>
                 <p className="text-xs text-zinc-500">
-                  {topic.sentenceCount} sentences · {topic.sessionsCompleted}{" "}
-                  practiced
+                  {topic.masteredCount ?? 0}/{topic.sentenceCount} mastered ·{" "}
+                  {topic.sessionsCompleted} practiced
                 </p>
               </div>
             </div>
