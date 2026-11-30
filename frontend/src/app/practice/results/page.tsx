@@ -31,8 +31,18 @@ import { formatDurationMs, formatSpeedMs } from "@/lib/utils/cn";
 export default function SessionResultsPage() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
-  const lastResult = usePracticeStore((s) => s.lastResult);
+  const {
+    lastResult,
+    playlist,
+    playlistIndex,
+    playlistTitle,
+    advancePlaylist,
+    clearPlaylist,
+  } = usePracticeStore();
   const audioMetrics = useAudioClipStore((s) => s.metrics);
+
+  const hasNextInPlaylist =
+    playlist.length > 0 && playlistIndex + 1 < playlist.length;
 
   if (!lastResult) {
     return (
@@ -177,11 +187,29 @@ export default function SessionResultsPage() {
         )}
 
         <div className="flex flex-wrap items-center gap-3 pt-2">
-          <Button size="lg" onClick={() => router.push("/practice/session")}>
+          {hasNextInPlaylist && (
+            <Button
+              size="lg"
+              onClick={() => {
+                if (advancePlaylist()) {
+                  router.push("/practice/session");
+                }
+              }}
+            >
+              Next in {playlistTitle ?? "Playlist"} ({playlistIndex + 2}/
+              {playlist.length})
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          )}
+          <Button
+            size="lg"
+            variant={hasNextInPlaylist ? "outline" : "primary"}
+            onClick={() => router.push("/practice/session")}
+          >
             <RotateCcw className="h-4 w-4" />
             Practice Again
           </Button>
-          <Link href="/practice/setup">
+          <Link href="/practice/setup" onClick={() => clearPlaylist()}>
             <Button size="lg" variant="outline">
               Choose Another Sentence
               <ArrowRight className="h-4 w-4" />

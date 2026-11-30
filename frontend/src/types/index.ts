@@ -105,6 +105,10 @@ export interface StatisticsOverview {
     roundsToday: number;
     wordsToday: number;
     durationTodayMs: number;
+    dailyGoalMinutes?: number;
+    dailyGoalProgressPct?: number;
+    currentStreakDays?: number;
+    longestStreakDays?: number;
   };
   recentSessions: PracticeSession[];
   recommendedTopics: Array<{
@@ -115,7 +119,29 @@ export interface StatisticsOverview {
     icon: string;
     sentenceCount: number;
     sessionsCompleted: number;
+    masteredCount?: number;
   }>;
+}
+
+export interface DailySprintItem {
+  id: string;
+  topicId: string;
+  topic: {
+    id: string;
+    slug: string;
+    name: string;
+    icon: string;
+  };
+  text: string;
+  difficulty: Difficulty;
+  wordCount: number;
+  words: string[];
+}
+
+export interface DailySprint {
+  date: string;
+  title: string;
+  items: DailySprintItem[];
 }
 
 export interface StatisticsProgress {
@@ -133,6 +159,8 @@ export interface StatisticsProgress {
     slug: string;
     name: string;
     icon: string;
+    totalSentences?: number;
+    masteredCount?: number;
     sessionsCount: number;
     totalRounds: number;
     bestSpeedMs: number | null;

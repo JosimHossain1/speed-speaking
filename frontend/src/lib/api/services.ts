@@ -1,5 +1,6 @@
 import { apiRequest } from "./client";
 import type {
+  DailySprint,
   Difficulty,
   PaginationMeta,
   PracticeRoundRecord,
@@ -254,6 +255,20 @@ export const statisticsApi = {
         totalPages: 1,
       },
     };
+  },
+
+  async getDailySprint() {
+    const res = await apiRequest<DailySprint>("/statistics/daily-sprint");
+    return res.data;
+  },
+
+  async getPersonalBest(sentence: string) {
+    const res = await apiRequest<{
+      bestSpeedMs: number | null;
+      completedRounds: number;
+      achievedAt: string | null;
+    }>("/statistics/personal-best", { params: { sentence } });
+    return res.data;
   },
 };
 

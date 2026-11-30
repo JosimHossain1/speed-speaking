@@ -1,6 +1,8 @@
 import React from "react";
 import {
+  AudioWaveform,
   Briefcase,
+  BriefcaseBusiness,
   Compass,
   Cpu,
   GraduationCap,
@@ -14,9 +16,11 @@ import {
 } from "lucide-react";
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  AudioWaveform,
   Sun,
   MessageSquare,
   Briefcase,
+  BriefcaseBusiness,
   GraduationCap,
   Cpu,
   Compass,

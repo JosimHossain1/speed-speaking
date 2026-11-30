@@ -1,14 +1,19 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Mic, MicOff, Play, Sliders } from "lucide-react";
+import { Play, Sliders, Zap } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { SentencePicker } from "@/components/practice/SentencePicker";
+import {
+  SentencePicker,
+  type SentencePickerMode,
+} from "@/components/practice/SentencePicker";
 import { WordTokensPreview } from "@/components/practice/WordTokensPreview";
 import { SpeedProfileSelector } from "@/components/practice/SpeedProfileSelector";
 import { SpeedParametersForm } from "@/components/practice/SpeedParametersForm";
 import { RoundSchedulePreview } from "@/components/practice/RoundSchedulePreview";
+import { FluencyModesPanel } from "@/components/practice/FluencyModesPanel";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -20,7 +25,9 @@ import { usePracticeStore } from "@/store/practiceStore";
 import {
   SPEED_PROFILES,
   buildRoundSchedulePreview,
-  tokenizeSentence,
+  chunkSentence,
+  splitParagraphIntoSentences,
+  type ChunkSize,
 } from "@/lib/speed-engine";
 import { ApiError } from "@/lib/api/client";
 import type { Difficulty, Sentence, Topic } from "@/types";
@@ -31,7 +38,7 @@ function PracticeSetupContent() {
   const topicParam = searchParams.get("topic");
 
   const user = useAuthStore((s) => s.user);
-  const { config, setConfig } = usePracticeStore();
+  const { config, setConfig, startPlaylist, clearPlaylist } = usePracticeStore();
 
   const [topics, setTopics] = useState<Topic[]>([]);
   const [selectedTopicSlug, setSelectedTopicSlug] = useState<string>(
@@ -47,8 +54,9 @@ function PracticeSetupContent() {
     "all" | "short" | "medium" | "long"
   >("all");
 
-  const [mode, setMode] = useState<"library" | "custom">("library");
+  const [mode, setMode] = useState<SentencePickerMode>("library");
   const [customDraft, setCustomDraft] = useState("");
+  const [scriptDraft, setScriptDraft] = useState("");
   const [savingCustom, setSavingCustom] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -62,6 +70,21 @@ function PracticeSetupContent() {
     config.minDurationMs
   );
   const [maxRounds, setMaxRounds] = useState<number>(config.maxRounds);
+
+  // Fluency modes
+  const [chunkSize, setChunkSize] = useState<ChunkSize>(config.chunkSize ?? 1);
+  const [ghostPreviewEnabled, setGhostPreviewEnabled] = useState<boolean>(
+    config.ghostPreviewEnabled ?? true
+  );
+  const [blindFadeOutEnabled, setBlindFadeOutEnabled] = useState<boolean>(
+    config.blindFadeOutEnabled ?? false
+  );
+  const [metronomeEnabled, setMetronomeEnabled] = useState<boolean>(
+    config.metronomeEnabled ?? false
+  );
+  const [shadowingRoundOne, setShadowingRoundOne] = useState<boolean>(
+    config.shadowingRoundOne ?? false
+  );
   const [micEnabled, setMicEnabled] = useState<boolean>(
     config.micEnabled ?? true
   );
@@ -145,19 +168,29 @@ function PracticeSetupContent() {
     void fetchTopicSentences();
   }, [fetchTopicSentences]);
 
+  const parsedScriptSentences = useMemo(
+    () => splitParagraphIntoSentences(scriptDraft),
+    [scriptDraft]
+  );
+
   const activeSentenceText =
-    mode === "custom" ? customDraft.trim() : config.sentenceText;
-  const previewWords = useMemo(
-    () => tokenizeSentence(activeSentenceText),
-    [activeSentenceText]
+    mode === "script"
+      ? parsedScriptSentences[0] ?? ""
+      : mode === "custom"
+        ? customDraft.trim()
+        : config.sentenceText;
+
+  const previewBeats = useMemo(
+    () => chunkSentence(activeSentenceText, chunkSize),
+    [activeSentenceText, chunkSize]
   );
 
   const schedulePreview = useMemo(
     () =>
       buildRoundSchedulePreview({
-        initialDurationMs: Math.max(1, initialDurationMs),
+        initialDurationMs: Math.max(200, initialDurationMs),
         reductionMs: Math.max(0, reductionMs),
-        minDurationMs: Math.max(1, Math.min(minDurationMs, initialDurationMs)),
+        minDurationMs: Math.max(200, Math.min(minDurationMs, initialDurationMs)),
         maxRounds: Math.max(1, maxRounds),
       }),
     [initialDurationMs, reductionMs, minDurationMs, maxRounds]
@@ -199,7 +232,7 @@ function PracticeSetupContent() {
     setErrorMsg(null);
     setFeedbackMsg(null);
     if (!user || !activeTopic) return;
-    if (previewWords.length < 2) {
+    if (customDraft.trim().split(/\s+/).filter(Boolean).length < 2) {
       setErrorMsg("Please enter a sentence with at least 2 words.");
       return;
     }
@@ -244,22 +277,60 @@ function PracticeSetupContent() {
 
   const handleStartPractice = () => {
     setErrorMsg(null);
-    if (previewWords.length < 2) {
-      setErrorMsg("Please choose or enter a sentence with at least 2 words.");
-      return;
-    }
 
     const safeInitial = Math.max(
-      1,
+      200,
       Math.min(10000, Number(initialDurationMs) || 2000)
     );
     const safeMin = Math.max(
       200,
       Math.min(safeInitial, Number(minDurationMs) || 200)
     );
-    const safeReduction = Math.max(0, Math.min(1000, Number(reductionMs) || 0));
+    const safeReduction = Math.max(0, Math.min(2000, Number(reductionMs) || 0));
     const safeRounds = Math.max(1, Math.min(100, Number(maxRounds) || 20));
 
+    const sharedModes = {
+      difficulty,
+      initialDurationMs: safeInitial,
+      reductionMs: safeReduction,
+      minDurationMs: safeMin,
+      maxRounds: safeRounds,
+      chunkSize,
+      ghostPreviewEnabled,
+      blindFadeOutEnabled,
+      metronomeEnabled,
+      shadowingRoundOne,
+      micEnabled,
+    };
+
+    if (mode === "script") {
+      if (parsedScriptSentences.length === 0) {
+        setErrorMsg("Please paste a paragraph containing at least one sentence.");
+        return;
+      }
+      setConfig(sharedModes);
+      startPlaylist(
+        "Custom Script",
+        parsedScriptSentences.map((sentenceText) => ({
+          topicId: null,
+          topicName: "Custom Script",
+          topicSlug: null,
+          sentenceId: null,
+          userSentenceId: null,
+          sentenceText,
+          difficulty,
+        }))
+      );
+      router.push("/practice/session");
+      return;
+    }
+
+    if (activeSentenceText.trim().split(/\s+/).filter(Boolean).length < 2) {
+      setErrorMsg("Please choose or enter a sentence with at least 2 words.");
+      return;
+    }
+
+    clearPlaylist();
     setConfig({
       topicId: activeTopic?.id ?? config.topicId,
       topicName: activeTopic?.name ?? config.topicName,
@@ -271,12 +342,7 @@ function PracticeSetupContent() {
             sentenceText: customDraft.trim(),
           }
         : {}),
-      difficulty,
-      initialDurationMs: safeInitial,
-      reductionMs: safeReduction,
-      minDurationMs: safeMin,
-      maxRounds: safeRounds,
-      micEnabled,
+      ...sharedModes,
     });
 
     router.push("/practice/session");
@@ -287,12 +353,22 @@ function PracticeSetupContent() {
       <PageHeader
         eyebrow="Session Setup"
         title="Configure your speaking cadence"
-        description="Select one sentence to repeat across accelerating rounds."
+        description="Select a sentence, paste a full script, listen to pronunciation, and tailor your fluency modes."
         action={
-          <Button size="lg" onClick={handleStartPractice}>
-            <Play className="h-4 w-4" />
-            Start Practice
-          </Button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link href="/practice/quick-response">
+              <Button variant="outline" size="lg">
+                <Zap className="h-4 w-4 text-amber-500" />
+                Quick Response Drill
+              </Button>
+            </Link>
+            <Button size="lg" onClick={handleStartPractice}>
+              <Play className="h-4 w-4" />
+              {mode === "script" && parsedScriptSentences.length > 1
+                ? `Drill ${parsedScriptSentences.length} Sentences`
+                : "Start Practice"}
+            </Button>
+          </div>
         }
       />
 
@@ -320,20 +396,26 @@ function PracticeSetupContent() {
             onLengthFilterChange={setLengthFilter}
             customDraft={customDraft}
             onCustomDraftChange={setCustomDraft}
-            previewWordCount={previewWords.length}
+            scriptDraft={scriptDraft}
+            onScriptDraftChange={setScriptDraft}
+            parsedScriptSentences={parsedScriptSentences}
+            previewWordCount={previewBeats.length}
             canSaveCustom={Boolean(user)}
             savingCustom={savingCustom}
             onSaveCustom={() => void handleSaveCustomSentence()}
           />
 
-          <WordTokensPreview words={previewWords} />
+          <WordTokensPreview
+            sentence={activeSentenceText}
+            words={previewBeats}
+          />
         </div>
 
         <div className="lg:col-span-5">
           <Card className="p-5 sm:p-6 space-y-5">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
               <Sliders className="h-4 w-4" />
-              2. Progressive Speed Profile
+              2. Speed &amp; Fluency Modes
             </h2>
 
             <SpeedProfileSelector
@@ -361,63 +443,43 @@ function PracticeSetupContent() {
 
             <RoundSchedulePreview schedule={schedulePreview} />
 
-            {/* Live Mic & Local Audio Replay Toggle */}
-            <button
-              type="button"
-              onClick={() => setMicEnabled((prev) => !prev)}
-              className={`w-full flex items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
-                micEnabled
-                  ? "border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/50 dark:bg-emerald-950/20"
-                  : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950"
-              }`}
-            >
-              <div className="flex items-start gap-3">
-                <span
-                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                    micEnabled
-                      ? "bg-emerald-600 text-white"
-                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500"
-                  }`}
-                >
-                  {micEnabled ? (
-                    <Mic className="h-4 w-4" />
-                  ) : (
-                    <MicOff className="h-4 w-4" />
-                  )}
-                </span>
-                <div>
-                  <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                    Live Mic Pulse &amp; Audio Replay
-                  </p>
-                  <p className="text-[11px] text-zinc-500 mt-0.5">
-                    Hear your Round 1 vs. fastest round side-by-side. Stays 100%
-                    local in your browser.
-                  </p>
-                </div>
-              </div>
-              <span
-                className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                  micEnabled
-                    ? "bg-emerald-600 text-white"
-                    : "bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
-                }`}
-              >
-                {micEnabled ? "On" : "Off"}
-              </span>
-            </button>
+            <FluencyModesPanel
+              values={{
+                chunkSize,
+                ghostPreviewEnabled,
+                blindFadeOutEnabled,
+                metronomeEnabled,
+                shadowingRoundOne,
+                micEnabled,
+              }}
+              onChange={(patch) => {
+                if (patch.chunkSize !== undefined) setChunkSize(patch.chunkSize);
+                if (patch.ghostPreviewEnabled !== undefined)
+                  setGhostPreviewEnabled(patch.ghostPreviewEnabled);
+                if (patch.blindFadeOutEnabled !== undefined)
+                  setBlindFadeOutEnabled(patch.blindFadeOutEnabled);
+                if (patch.metronomeEnabled !== undefined)
+                  setMetronomeEnabled(patch.metronomeEnabled);
+                if (patch.shadowingRoundOne !== undefined)
+                  setShadowingRoundOne(patch.shadowingRoundOne);
+                if (patch.micEnabled !== undefined)
+                  setMicEnabled(patch.micEnabled);
+              }}
+            />
 
             <Button
               size="lg"
               className="w-full"
               onClick={handleStartPractice}
-              disabled={previewWords.length < 2}
+              disabled={previewBeats.length < 1}
             >
               <Play className="h-4 w-4" />
-              Enter Full-Screen Practice
+              {mode === "script" && parsedScriptSentences.length > 1
+                ? `Start Script Drill (${parsedScriptSentences.length} Sentences)`
+                : "Enter Full-Screen Practice"}
             </Button>
 
             <p className="text-center text-xs text-zinc-500">
-              Shortcuts inside session:{" "}
               <kbd className="rounded border border-zinc-300 dark:border-zinc-700 px-1.5 py-0.5 font-mono text-[10px]">
                 Space
               </kbd>{" "}
@@ -426,6 +488,10 @@ function PracticeSetupContent() {
                 R
               </kbd>{" "}
               Restart ·{" "}
+              <kbd className="rounded border border-zinc-300 dark:border-zinc-700 px-1.5 py-0.5 font-mono text-[10px]">
+                B
+              </kbd>{" "}
+              Beat ·{" "}
               <kbd className="rounded border border-zinc-300 dark:border-zinc-700 px-1.5 py-0.5 font-mono text-[10px]">
                 M
               </kbd>{" "}

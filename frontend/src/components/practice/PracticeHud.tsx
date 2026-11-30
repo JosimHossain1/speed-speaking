@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Repeat, Square } from "lucide-react";
+import { Award, EyeOff, Repeat, Square } from "lucide-react";
 import { difficultyLabel } from "@/lib/utils/cn";
 import type { Difficulty } from "@/types";
 
@@ -13,6 +13,9 @@ export function PracticeHud({
   difficulty,
   overallProgress,
   isAtMaxSpeed,
+  personalBestMs,
+  playlistProgress,
+  blindMaskPct,
   onExit,
 }: {
   currentRound: number;
@@ -22,6 +25,9 @@ export function PracticeHud({
   difficulty: Difficulty;
   overallProgress: number;
   isAtMaxSpeed: boolean;
+  personalBestMs?: number | null;
+  playlistProgress?: { current: number; total: number; title: string | null } | null;
+  blindMaskPct?: number;
   onExit: () => void;
 }) {
   return (
@@ -35,8 +41,8 @@ export function PracticeHud({
         />
       </div>
 
-      <header className="flex items-center justify-between px-5 sm:px-8 py-5">
-        <div className="flex flex-wrap items-center gap-3 sm:gap-5">
+      <header className="flex items-center justify-between gap-3 px-5 sm:px-8 py-5">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-4">
           <div className="flex items-center gap-2">
             <span className="font-mono text-[11px] uppercase tracking-widest text-zinc-500">
               Round
@@ -64,23 +70,44 @@ export function PracticeHud({
             {isAtMaxSpeed && (
               <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 font-mono text-[11px] text-emerald-400">
                 <Repeat className="h-3 w-3" />
-                Top Speed · Auto Repeat
+                Top Speed
               </span>
             )}
           </div>
+
+          {personalBestMs && (
+            <span className="hidden md:inline-flex items-center gap-1 rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[11px] text-amber-300">
+              <Award className="h-3 w-3" />
+              Your Best: {personalBestMs} ms
+            </span>
+          )}
+
+          {blindMaskPct && blindMaskPct > 0 ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-violet-500/30 bg-violet-500/10 px-2.5 py-0.5 font-mono text-[11px] text-violet-300">
+              <EyeOff className="h-3 w-3" />
+              Blind {blindMaskPct}%
+            </span>
+          ) : null}
+
+          {playlistProgress && (
+            <span className="hidden lg:inline-flex items-center gap-1 rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 font-mono text-[11px] text-zinc-300">
+              {playlistProgress.title ? `${playlistProgress.title} · ` : ""}
+              {playlistProgress.current}/{playlistProgress.total}
+            </span>
+          )}
 
           <span className="hidden sm:inline-block h-4 w-px bg-zinc-800" />
 
           <div className="hidden sm:flex items-center gap-2">
             <span className="font-mono text-[11px] uppercase tracking-widest text-zinc-500">
-              Word
+              Beat
             </span>
             <span className="font-mono text-sm text-zinc-300">
               {currentWordIndex + 1} of {totalWords}
             </span>
           </div>
 
-          <span className="hidden md:inline-block rounded-full border border-zinc-800 px-2.5 py-0.5 text-xs font-medium text-zinc-400">
+          <span className="hidden xl:inline-block rounded-full border border-zinc-800 px-2.5 py-0.5 text-xs font-medium text-zinc-400">
             {difficultyLabel(difficulty)}
           </span>
         </div>
@@ -88,7 +115,7 @@ export function PracticeHud({
         <button
           type="button"
           onClick={onExit}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:text-white hover:border-zinc-700 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900/70 px-3 py-1.5 text-xs font-medium text-zinc-300 hover:text-white hover:border-zinc-700 transition-colors cursor-pointer shrink-0"
           aria-label="Stop and exit practice"
         >
           <Square className="h-3 w-3 fill-current" />

@@ -3,24 +3,51 @@
 import React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { EyeOff, Pause } from "lucide-react";
-import type { SpeedEngineSnapshot } from "@/lib/speed-engine";
+import { maskTokenForRound, type SpeedEngineSnapshot } from "@/lib/speed-engine";
 import type { VoiceLiveState } from "@/lib/audio";
 import { VoiceActivityPulse } from "./VoiceActivityPulse";
 
 export function WordStage({
   snapshot,
   voiceState,
+  ghostPreviewEnabled,
+  blindFadeOutEnabled,
   onEnableMic,
 }: {
   snapshot: SpeedEngineSnapshot | null;
   voiceState: VoiceLiveState;
+  ghostPreviewEnabled: boolean;
+  blindFadeOutEnabled: boolean;
   onEnableMic: () => void;
 }) {
   const isPaused = snapshot?.phase === "paused";
   const durationMs = snapshot?.currentWordDurationMs ?? 2000;
   const useInstantSwap = durationMs < 250;
+  const isChunked = (snapshot?.chunkSize ?? 1) > 1;
 
-  // Subtle ambient vocal glow scale driven by real mic volume (0..1)
+  const maskedCurrent = snapshot
+    ? maskTokenForRound(
+        snapshot.currentWord,
+        snapshot.currentWordIndex,
+        snapshot.currentRound,
+        blindFadeOutEnabled
+      )
+    : { display: "", isMasked: false, maskRatio: 0 };
+
+  const maskedNext =
+    snapshot?.nextWord && ghostPreviewEnabled && maskedCurrent.maskRatio < 1
+      ? maskTokenForRound(
+          snapshot.nextWord,
+          (snapshot.currentWordIndex + 1) % Math.max(1, snapshot.totalWords),
+          snapshot.currentRound,
+          blindFadeOutEnabled
+        ).display
+      : null;
+
+  const wordTypography = isChunked
+    ? "text-4xl sm:text-6xl md:text-7xl font-semibold tracking-tight leading-tight"
+    : "text-5xl sm:text-7xl md:text-8xl lg:text-[96px] font-semibold tracking-tight leading-none";
+
   const haloScale =
     voiceState.status === "active"
       ? 1 + Math.min(0.35, voiceState.volumeLevel * 0.35)
@@ -32,7 +59,6 @@ export function WordStage({
 
   return (
     <main className="relative flex-1 flex flex-col items-center justify-center px-6 text-center">
-      {/* Ambient subtle vocal pulse ring behind center word */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute h-64 w-64 sm:h-80 sm:w-80 rounded-full border border-emerald-400/40 bg-emerald-500/10 blur-2xl transition-all duration-100"
@@ -46,11 +72,11 @@ export function WordStage({
         <div className="min-h-[140px] sm:min-h-[190px] flex items-center justify-center">
           {useInstantSwap ? (
             <span
-              className={`text-5xl sm:text-7xl md:text-8xl lg:text-[96px] font-semibold tracking-tight leading-none text-zinc-50 break-words transition-opacity duration-75 ${
-                isPaused ? "opacity-35" : "opacity-100"
-              }`}
+              className={`${wordTypography} break-words transition-opacity duration-75 ${
+                maskedCurrent.isMasked ? "text-violet-300/80 font-mono" : "text-zinc-50"
+              } ${isPaused ? "opacity-35" : "opacity-100"}`}
             >
-              {snapshot?.currentWord ?? ""}
+              {maskedCurrent.display}
             </span>
           ) : (
             <AnimatePresence mode="wait">
@@ -60,15 +86,28 @@ export function WordStage({
                 animate={{ opacity: isPaused ? 0.35 : 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 1.02 }}
                 transition={{ duration: 0.065, ease: "easeOut" }}
-                className="text-5xl sm:text-7xl md:text-8xl lg:text-[96px] font-semibold tracking-tight leading-none text-zinc-50 break-words"
+                className={`${wordTypography} break-words ${
+                  maskedCurrent.isMasked
+                    ? "text-violet-300/80 font-mono"
+                    : "text-zinc-50"
+                }`}
               >
-                {snapshot?.currentWord ?? ""}
+                {maskedCurrent.display}
               </motion.span>
             </AnimatePresence>
           )}
         </div>
 
-        <div className="mt-10 w-44 sm:w-56 h-[2px] rounded-full bg-zinc-800/90 overflow-hidden">
+        {/* Ghost Next-Word Preview */}
+        <div className="h-8 flex items-center justify-center mt-1">
+          {maskedNext && (
+            <span className="text-lg sm:text-xl font-medium tracking-tight text-zinc-500/50 transition-opacity duration-100">
+              {maskedNext}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-6 w-44 sm:w-56 h-[2px] rounded-full bg-zinc-800/90 overflow-hidden">
           <div
             className={`h-full transition-[width] duration-75 ease-linear ${
               snapshot?.isAtMaxSpeed ? "bg-emerald-400" : "bg-zinc-300"
