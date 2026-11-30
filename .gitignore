@@ -10,6 +10,7 @@ dist/
 build/
 *.tsbuildinfo
 .turbo/
+next-env.d.ts
 
 # Environment variables
 .env
