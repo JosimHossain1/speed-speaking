@@ -2,6 +2,9 @@ import { Difficulty, Prisma, SessionStatus } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { Errors } from "../utils/errors";
 import { countWords } from "../utils/words";
+import { assertOwnership } from "../utils/ownership";
+import { buildPaginationMeta, getPaginationOffset } from "../utils/pagination";
+import { resolveOptionalTopicId } from "../utils/topicLookup";
 
 export interface RoundInput {
   roundNumber: number;
@@ -49,18 +52,30 @@ export interface CompleteSessionInput {
   rounds: RoundInput[];
 }
 
+const SESSION_INCLUDE = {
+  topic: { select: { id: true, slug: true, name: true, icon: true } },
+  rounds: { orderBy: { roundNumber: "asc" as const } },
+};
+
+async function findOwnedSession(userId: string, sessionId: string) {
+  const existing = await prisma.practiceSession.findUnique({
+    where: { id: sessionId },
+    include: SESSION_INCLUDE,
+  });
+
+  if (!existing) {
+    throw Errors.notFound("Practice session not found");
+  }
+
+  assertOwnership(existing.userId, userId, "practice session");
+  return existing;
+}
+
 export async function createPracticeSession(
   userId: string,
   input: CreateSessionInput
 ) {
-  let resolvedTopicId: string | null = null;
-  if (input.topicId) {
-    const topic = await prisma.topic.findFirst({
-      where: { OR: [{ id: input.topicId }, { slug: input.topicId }] },
-      select: { id: true },
-    });
-    if (topic) resolvedTopicId = topic.id;
-  }
+  const resolvedTopicId = await resolveOptionalTopicId(input.topicId);
 
   let resolvedSentenceId: string | null = null;
   if (input.sentenceId) {
@@ -83,7 +98,7 @@ export async function createPracticeSession(
   const normalizedSentence = input.sentenceText.trim().replace(/\s+/g, " ");
   const wordCount = countWords(normalizedSentence);
 
-  const session = await prisma.practiceSession.create({
+  return prisma.practiceSession.create({
     data: {
       userId,
       topicId: resolvedTopicId,
@@ -98,13 +113,8 @@ export async function createPracticeSession(
       difficulty: input.difficulty,
       status: SessionStatus.IN_PROGRESS,
     },
-    include: {
-      topic: { select: { id: true, slug: true, name: true } },
-      rounds: { orderBy: { roundNumber: "asc" } },
-    },
+    include: SESSION_INCLUDE,
   });
-
-  return session;
 }
 
 export async function listPracticeSessions(
@@ -118,7 +128,7 @@ export async function listPracticeSessions(
     ...(query.status ? { status: query.status } : {}),
   };
 
-  const skip = (query.page - 1) * query.limit;
+  const skip = getPaginationOffset(query.page, query.limit);
 
   const [sessions, total] = await Promise.all([
     prisma.practiceSession.findMany({
@@ -126,22 +136,14 @@ export async function listPracticeSessions(
       orderBy: { startedAt: "desc" },
       skip,
       take: query.limit,
-      include: {
-        topic: { select: { id: true, slug: true, name: true, icon: true } },
-        rounds: { orderBy: { roundNumber: "asc" } },
-      },
+      include: SESSION_INCLUDE,
     }),
     prisma.practiceSession.count({ where }),
   ]);
 
   return {
     sessions,
-    pagination: {
-      page: query.page,
-      limit: query.limit,
-      total,
-      totalPages: Math.max(1, Math.ceil(total / query.limit)),
-    },
+    pagination: buildPaginationMeta(query.page, query.limit, total),
   };
 }
 
@@ -149,23 +151,7 @@ export async function getPracticeSessionById(
   userId: string,
   sessionId: string
 ) {
-  const session = await prisma.practiceSession.findUnique({
-    where: { id: sessionId },
-    include: {
-      topic: { select: { id: true, slug: true, name: true, icon: true } },
-      rounds: { orderBy: { roundNumber: "asc" } },
-    },
-  });
-
-  if (!session) {
-    throw Errors.notFound("Practice session not found");
-  }
-
-  if (session.userId !== userId) {
-    throw Errors.forbidden("You do not have access to this practice session");
-  }
-
-  return session;
+  return findOwnedSession(userId, sessionId);
 }
 
 async function upsertRounds(sessionId: string, rounds: RoundInput[]) {
@@ -202,23 +188,13 @@ export async function updatePracticeSession(
   sessionId: string,
   input: UpdateSessionInput
 ) {
-  const existing = await prisma.practiceSession.findUnique({
-    where: { id: sessionId },
-  });
-
-  if (!existing) {
-    throw Errors.notFound("Practice session not found");
-  }
-
-  if (existing.userId !== userId) {
-    throw Errors.forbidden("You cannot modify another user's session");
-  }
+  await findOwnedSession(userId, sessionId);
 
   if (input.rounds && input.rounds.length > 0) {
     await upsertRounds(sessionId, input.rounds);
   }
 
-  const updated = await prisma.practiceSession.update({
+  return prisma.practiceSession.update({
     where: { id: sessionId },
     data: {
       ...(input.completedRounds !== undefined
@@ -235,13 +211,8 @@ export async function updatePracticeSession(
         : {}),
       ...(input.status !== undefined ? { status: input.status } : {}),
     },
-    include: {
-      topic: { select: { id: true, slug: true, name: true, icon: true } },
-      rounds: { orderBy: { roundNumber: "asc" } },
-    },
+    include: SESSION_INCLUDE,
   });
-
-  return updated;
 }
 
 export async function completePracticeSession(
@@ -249,17 +220,7 @@ export async function completePracticeSession(
   sessionId: string,
   input: CompleteSessionInput
 ) {
-  const existing = await prisma.practiceSession.findUnique({
-    where: { id: sessionId },
-  });
-
-  if (!existing) {
-    throw Errors.notFound("Practice session not found");
-  }
-
-  if (existing.userId !== userId) {
-    throw Errors.forbidden("You cannot complete another user's session");
-  }
+  await findOwnedSession(userId, sessionId);
 
   if (input.rounds.length > 0) {
     await upsertRounds(sessionId, input.rounds);
@@ -273,7 +234,7 @@ export async function completePracticeSession(
     );
   }
 
-  const completed = await prisma.practiceSession.update({
+  return prisma.practiceSession.update({
     where: { id: sessionId },
     data: {
       completedRounds: input.completedRounds,
@@ -283,11 +244,6 @@ export async function completePracticeSession(
       status: input.status,
       completedAt: new Date(),
     },
-    include: {
-      topic: { select: { id: true, slug: true, name: true, icon: true } },
-      rounds: { orderBy: { roundNumber: "asc" } },
-    },
+    include: SESSION_INCLUDE,
   });
-
-  return completed;
 }

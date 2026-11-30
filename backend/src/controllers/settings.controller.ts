@@ -1,32 +1,19 @@
-import { NextFunction, Request, Response } from "express";
+import { Request, Response } from "express";
 import * as settingsService from "../services/settings.service";
 import { sendSuccess } from "../utils/response";
+import { asyncHandler } from "../utils/asyncHandler";
 
-export async function getSettings(
-  req: Request,
-  res: Response,
-  next: NextFunction
-) {
-  try {
-    const settings = await settingsService.getUserSettings(req.user!.id);
-    return sendSuccess(res, settings);
-  } catch (err) {
-    return next(err);
-  }
-}
+export const getSettings = asyncHandler(async (req: Request, res: Response) => {
+  const settings = await settingsService.getUserSettings(req.user!.id);
+  return sendSuccess(res, settings);
+});
 
-export async function updateSettings(
-  req: Request,
-  res: Response,
-  next: NextFunction
-) {
-  try {
+export const updateSettings = asyncHandler(
+  async (req: Request, res: Response) => {
     const settings = await settingsService.updateUserSettings(
       req.user!.id,
       req.body
     );
     return sendSuccess(res, settings);
-  } catch (err) {
-    return next(err);
   }
-}
+);

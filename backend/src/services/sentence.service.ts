@@ -2,6 +2,8 @@ import { Difficulty } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { Errors } from "../utils/errors";
 import { countWords, tokenizeSentence } from "../utils/words";
+import { assertOwnership } from "../utils/ownership";
+import { resolveTopicByIdOrSlug } from "../utils/topicLookup";
 
 export interface CreateSentenceInput {
   topicId: string;
@@ -17,6 +19,33 @@ export interface UpdateSentenceInput {
   notes?: string | null;
 }
 
+function formatSentenceDto(
+  record: {
+    id: string;
+    topicId: string;
+    text: string;
+    difficulty: Difficulty;
+    wordCount: number;
+    createdAt: Date;
+    topic?: { id: string; slug: string; name: string };
+    notes?: string | null;
+  },
+  isCustom: boolean
+) {
+  return {
+    id: record.id,
+    topicId: record.topicId,
+    ...(record.topic ? { topic: record.topic } : {}),
+    text: record.text,
+    difficulty: record.difficulty,
+    wordCount: record.wordCount,
+    words: tokenizeSentence(record.text),
+    isCustom,
+    notes: record.notes ?? null,
+    createdAt: record.createdAt,
+  };
+}
+
 export async function getSentenceById(id: string, userId?: string) {
   const librarySentence = await prisma.sentence.findUnique({
     where: { id },
@@ -24,26 +53,10 @@ export async function getSentenceById(id: string, userId?: string) {
   });
 
   if (librarySentence) {
-    if (
-      librarySentence.isCustom &&
-      librarySentence.createdById &&
-      librarySentence.createdById !== userId
-    ) {
-      throw Errors.forbidden("You do not have access to this custom sentence");
+    if (librarySentence.isCustom && librarySentence.createdById) {
+      assertOwnership(librarySentence.createdById, userId, "custom sentence");
     }
-
-    return {
-      id: librarySentence.id,
-      topicId: librarySentence.topicId,
-      topic: librarySentence.topic,
-      text: librarySentence.text,
-      difficulty: librarySentence.difficulty,
-      wordCount: librarySentence.wordCount,
-      words: tokenizeSentence(librarySentence.text),
-      isCustom: librarySentence.isCustom,
-      notes: null,
-      createdAt: librarySentence.createdAt,
-    };
+    return formatSentenceDto(librarySentence, librarySentence.isCustom);
   }
 
   const userSentence = await prisma.userSentence.findUnique({
@@ -55,35 +68,15 @@ export async function getSentenceById(id: string, userId?: string) {
     throw Errors.notFound("Sentence not found");
   }
 
-  if (userSentence.userId !== userId) {
-    throw Errors.forbidden("You do not have access to this custom sentence");
-  }
-
-  return {
-    id: userSentence.id,
-    topicId: userSentence.topicId,
-    topic: userSentence.topic,
-    text: userSentence.text,
-    difficulty: userSentence.difficulty,
-    wordCount: userSentence.wordCount,
-    words: tokenizeSentence(userSentence.text),
-    isCustom: true,
-    notes: userSentence.notes,
-    createdAt: userSentence.createdAt,
-  };
+  assertOwnership(userSentence.userId, userId, "custom sentence");
+  return formatSentenceDto(userSentence, true);
 }
 
 export async function createCustomSentence(
   userId: string,
   input: CreateSentenceInput
 ) {
-  const topic = await prisma.topic.findFirst({
-    where: { OR: [{ id: input.topicId }, { slug: input.topicId }] },
-  });
-
-  if (!topic) {
-    throw Errors.notFound("Selected topic does not exist");
-  }
+  const topic = await resolveTopicByIdOrSlug(input.topicId);
 
   const normalizedText = input.text.trim().replace(/\s+/g, " ");
   const wordCount = countWords(normalizedText);
@@ -106,18 +99,7 @@ export async function createCustomSentence(
     },
   });
 
-  return {
-    id: created.id,
-    topicId: created.topicId,
-    topic: created.topic,
-    text: created.text,
-    difficulty: created.difficulty,
-    wordCount: created.wordCount,
-    words: tokenizeSentence(created.text),
-    isCustom: true,
-    notes: created.notes,
-    createdAt: created.createdAt,
-  };
+  return formatSentenceDto(created, true);
 }
 
 export async function updateCustomSentence(
@@ -133,20 +115,11 @@ export async function updateCustomSentence(
     throw Errors.notFound("Custom sentence not found");
   }
 
-  if (existing.userId !== userId) {
-    throw Errors.forbidden("You can only edit your own custom sentences");
-  }
+  assertOwnership(existing.userId, userId, "custom sentence");
 
-  let resolvedTopicId = existing.topicId;
-  if (input.topicId) {
-    const topic = await prisma.topic.findFirst({
-      where: { OR: [{ id: input.topicId }, { slug: input.topicId }] },
-    });
-    if (!topic) {
-      throw Errors.notFound("Selected topic does not exist");
-    }
-    resolvedTopicId = topic.id;
-  }
+  const resolvedTopicId = input.topicId
+    ? (await resolveTopicByIdOrSlug(input.topicId)).id
+    : existing.topicId;
 
   let text = existing.text;
   let wordCount = existing.wordCount;
@@ -172,18 +145,7 @@ export async function updateCustomSentence(
     },
   });
 
-  return {
-    id: updated.id,
-    topicId: updated.topicId,
-    topic: updated.topic,
-    text: updated.text,
-    difficulty: updated.difficulty,
-    wordCount: updated.wordCount,
-    words: tokenizeSentence(updated.text),
-    isCustom: true,
-    notes: updated.notes,
-    createdAt: updated.createdAt,
-  };
+  return formatSentenceDto(updated, true);
 }
 
 export async function deleteCustomSentence(userId: string, sentenceId: string) {
@@ -195,9 +157,7 @@ export async function deleteCustomSentence(userId: string, sentenceId: string) {
     throw Errors.notFound("Custom sentence not found");
   }
 
-  if (existing.userId !== userId) {
-    throw Errors.forbidden("You can only delete your own custom sentences");
-  }
+  assertOwnership(existing.userId, userId, "custom sentence");
 
   await prisma.userSentence.delete({ where: { id: sentenceId } });
   return { deleted: true, id: sentenceId };

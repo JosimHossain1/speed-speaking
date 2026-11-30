@@ -3,8 +3,20 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../config/prisma";
 import { Errors } from "../utils/errors";
 import { signToken } from "../utils/jwt";
+import { env } from "../config/env";
 
 const SALT_ROUNDS = 12;
+// Precomputed valid bcrypt hash used to equalize timing when email is not found
+const DUMMY_PASSWORD_HASH =
+  "$2b$12$C6UzMDM.H6dfI/f/IKcEeO1aX2m2n3R7B2l9k9z5K7hQ3m8N5v5qK";
+
+const PUBLIC_USER_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  createdAt: true,
+  settings: true,
+} as const;
 
 export interface RegisterInput {
   name: string;
@@ -27,6 +39,7 @@ export interface UpdateProfileInput {
 export async function registerUser(input: RegisterInput) {
   const existing = await prisma.user.findUnique({
     where: { email: input.email },
+    select: { id: true },
   });
 
   if (existing) {
@@ -40,26 +53,20 @@ export async function registerUser(input: RegisterInput) {
       name: input.name,
       email: input.email,
       passwordHash,
-      settings: {
-        create: {},
-      },
+      settings: { create: {} },
     },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      createdAt: true,
-      settings: true,
-    },
+    select: { ...PUBLIC_USER_SELECT, tokenVersion: true },
   });
 
   const token = signToken({
     sub: user.id,
     email: user.email,
     name: user.name,
+    ver: user.tokenVersion,
   });
 
-  return { user, token };
+  const { tokenVersion: _ver, ...publicUser } = user;
+  return { user: publicUser, token };
 }
 
 export async function loginUser(input: LoginInput) {
@@ -68,12 +75,10 @@ export async function loginUser(input: LoginInput) {
     include: { settings: true },
   });
 
-  if (!userRecord) {
-    throw Errors.unauthorized("Invalid email or password");
-  }
+  const hashToVerify = userRecord?.passwordHash ?? DUMMY_PASSWORD_HASH;
+  const isMatch = await bcrypt.compare(input.password, hashToVerify);
 
-  const isMatch = await bcrypt.compare(input.password, userRecord.passwordHash);
-  if (!isMatch) {
+  if (!userRecord || !isMatch) {
     throw Errors.unauthorized("Invalid email or password");
   }
 
@@ -81,6 +86,7 @@ export async function loginUser(input: LoginInput) {
     sub: userRecord.id,
     email: userRecord.email,
     name: userRecord.name,
+    ver: userRecord.tokenVersion,
   });
 
   return {
@@ -95,16 +101,17 @@ export async function loginUser(input: LoginInput) {
   };
 }
 
+export async function revokeUserTokens(userId: string) {
+  await prisma.user.update({
+    where: { id: userId },
+    data: { tokenVersion: { increment: 1 } },
+  });
+}
+
 export async function getCurrentUser(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      createdAt: true,
-      settings: true,
-    },
+    select: PUBLIC_USER_SELECT,
   });
 
   if (!user) {
@@ -130,6 +137,7 @@ export async function updateUserProfile(
     name?: string;
     email?: string;
     passwordHash?: string;
+    tokenVersion?: { increment: number };
   } = {};
 
   if (input.name !== undefined) {
@@ -139,12 +147,15 @@ export async function updateUserProfile(
   if (input.email !== undefined && input.email !== userRecord.email) {
     const emailTaken = await prisma.user.findUnique({
       where: { email: input.email },
+      select: { id: true },
     });
     if (emailTaken) {
       throw Errors.conflict("That email address is already in use");
     }
     updateData.email = input.email;
   }
+
+  let rotatedToken: string | undefined;
 
   if (input.newPassword) {
     if (!input.currentPassword) {
@@ -160,27 +171,35 @@ export async function updateUserProfile(
       throw Errors.unauthorized("Current password is incorrect");
     }
     updateData.passwordHash = await bcrypt.hash(input.newPassword, SALT_ROUNDS);
+    updateData.tokenVersion = { increment: 1 };
   }
 
   const updated = await prisma.user.update({
     where: { id: userId },
     data: updateData,
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      createdAt: true,
-      settings: true,
-    },
+    select: { ...PUBLIC_USER_SELECT, tokenVersion: true },
   });
 
-  return updated;
+  if (input.newPassword) {
+    rotatedToken = signToken({
+      sub: updated.id,
+      email: updated.email,
+      name: updated.name,
+      ver: updated.tokenVersion,
+    });
+  }
+
+  const { tokenVersion: _ver, ...publicUser } = updated;
+  return { user: publicUser, rotatedToken };
 }
 
 export async function requestPasswordReset(email: string) {
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
 
-  // Always return neutral confirmation to prevent email enumeration
+  // Always return a neutral message to prevent email enumeration
   if (!user) {
     return {
       message:
@@ -190,7 +209,7 @@ export async function requestPasswordReset(email: string) {
 
   const rawToken = crypto.randomBytes(24).toString("hex");
   const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
-  const expiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+  const expiry = new Date(Date.now() + 60 * 60 * 1000);
 
   await prisma.user.update({
     where: { id: user.id },
@@ -200,11 +219,10 @@ export async function requestPasswordReset(email: string) {
     },
   });
 
-  // In development/local MVP without an SMTP provider, return devResetToken only outside production
   return {
     message:
       "If an account exists for that email, a password reset link has been prepared.",
-    ...(process.env.NODE_ENV !== "production" ? { devResetToken: rawToken } : {}),
+    ...(!env.isProd ? { devResetToken: rawToken } : {}),
   };
 }
 
@@ -216,6 +234,7 @@ export async function resetUserPassword(token: string, newPassword: string) {
       resetToken: tokenHash,
       resetTokenExpiry: { gt: new Date() },
     },
+    select: { id: true },
   });
 
   if (!user) {
@@ -230,6 +249,7 @@ export async function resetUserPassword(token: string, newPassword: string) {
       passwordHash,
       resetToken: null,
       resetTokenExpiry: null,
+      tokenVersion: { increment: 1 },
     },
   });
 

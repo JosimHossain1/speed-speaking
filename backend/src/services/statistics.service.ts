@@ -1,5 +1,6 @@
 import { Difficulty, Prisma, SessionStatus } from "@prisma/client";
 import { prisma } from "../config/prisma";
+import { buildPaginationMeta, getPaginationOffset } from "../utils/pagination";
 
 export async function getStatisticsOverview(userId: string) {
   const startOfToday = new Date();
@@ -215,7 +216,7 @@ export async function getStatisticsHistory(
     ...(query.difficulty ? { difficulty: query.difficulty } : {}),
   };
 
-  const skip = (query.page - 1) * query.limit;
+  const skip = getPaginationOffset(query.page, query.limit);
 
   const [items, total] = await Promise.all([
     prisma.practiceSession.findMany({
@@ -233,11 +234,6 @@ export async function getStatisticsHistory(
 
   return {
     items,
-    pagination: {
-      page: query.page,
-      limit: query.limit,
-      total,
-      totalPages: Math.max(1, Math.ceil(total / query.limit)),
-    },
+    pagination: buildPaginationMeta(query.page, query.limit, total),
   };
 }

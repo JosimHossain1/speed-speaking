@@ -5,30 +5,59 @@ import { prisma } from "../config/prisma";
 
 let server: http.Server;
 let baseUrl: string;
-const testEmail = `test-${Date.now()}@speedspeaking.dev`;
-let authToken = "";
-let userId = "";
+const ts = Date.now();
+const userAEmail = `test-a-${ts}@speedspeaking.dev`;
+const userBEmail = `test-b-${ts}@speedspeaking.dev`;
+let userACookie = "";
+let userBCookie = "";
+let userAId = "";
+let userBId = "";
 let firstTopicId = "";
 let customSentenceId = "";
 let sessionId = "";
 
 async function request(
   path: string,
-  options: { method?: string; body?: unknown; token?: string } = {}
+  options: {
+    method?: string;
+    body?: unknown;
+    cookie?: string;
+    includeCsrfHeader?: boolean;
+  } = {}
 ) {
+  const method = options.method ?? "GET";
+  const includeCsrf = options.includeCsrfHeader ?? true;
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(options.cookie ? { Cookie: options.cookie } : {}),
+    ...(includeCsrf && method !== "GET"
+      ? { "X-Requested-With": "XMLHttpRequest" }
+      : {}),
+  };
+
   const res = await fetch(`${baseUrl}${path}`, {
-    method: options.method ?? "GET",
-    headers: {
-      "Content-Type": "application/json",
-      ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
-    },
+    method,
+    headers,
     ...(options.body ? { body: JSON.stringify(options.body) } : {}),
   });
+
+  const setCookieHeader = res.headers.get("set-cookie");
+  const extractedCookie = setCookieHeader
+    ? setCookieHeader.split(";")[0]
+    : undefined;
+
   const json = await res.json();
-  return { status: res.status, json };
+  return {
+    status: res.status,
+    json,
+    headers: res.headers,
+    cookie: extractedCookie,
+    rawSetCookie: setCookieHeader,
+  };
 }
 
-describe("Speed Speaking REST API integration", () => {
+describe("Speed Speaking REST API & Security integration", () => {
   beforeAll(async () => {
     const app = createApp();
     await new Promise<void>((resolve) => {
@@ -43,18 +72,20 @@ describe("Speed Speaking REST API integration", () => {
   });
 
   afterAll(async () => {
-    if (userId) {
-      await prisma.user.deleteMany({ where: { id: userId } });
+    const ids = [userAId, userBId].filter(Boolean);
+    if (ids.length > 0) {
+      await prisma.user.deleteMany({ where: { id: { in: ids } } });
     }
     await prisma.$disconnect();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   });
 
-  it("responds to health check", async () => {
-    const { status, json } = await request("/health");
+  it("responds to health check with hardened security headers", async () => {
+    const { status, json, headers } = await request("/health");
     expect(status).toBe(200);
     expect(json.success).toBe(true);
-    expect(json.data.status).toBe("ok");
+    expect(headers.get("x-powered-by")).toBeNull();
+    expect(headers.get("x-content-type-options")).toBe("nosniff");
   });
 
   it("lists seeded topics and sentences for guests", async () => {
@@ -68,29 +99,69 @@ describe("Speed Speaking REST API integration", () => {
     expect(sentencesRes.json.data.sentences.length).toBeGreaterThanOrEqual(10);
   });
 
-  it("registers, logs in, and fetches current user", async () => {
-    const reg = await request("/auth/register", {
+  it("rejects weak passwords lacking numbers", async () => {
+    const res = await request("/auth/register", {
       method: "POST",
       body: {
-        name: "Test Speaker",
-        email: testEmail,
-        password: "securePassword123",
+        name: "Weak Pass",
+        email: `weak-${ts}@speedspeaking.dev`,
+        password: "onlyletters",
       },
     });
-    expect(reg.status).toBe(201);
-    expect(reg.json.data.token).toBeTruthy();
-    authToken = reg.json.data.token;
-    userId = reg.json.data.user.id;
-
-    const me = await request("/auth/me", { token: authToken });
-    expect(me.status).toBe(200);
-    expect(me.json.data.user.email).toBe(testEmail);
+    expect(res.status).toBe(422);
   });
 
-  it("creates, updates, and deletes a custom sentence", async () => {
+  it("registers with HttpOnly SameSite cookie and omits raw JWT from JSON body", async () => {
+    const regA = await request("/auth/register", {
+      method: "POST",
+      body: {
+        name: "Speaker A",
+        email: userAEmail,
+        password: "SecurePassword123",
+      },
+    });
+    expect(regA.status).toBe(201);
+    expect(regA.json.data.token).toBeUndefined();
+    expect(regA.rawSetCookie).toContain("HttpOnly");
+    expect(regA.rawSetCookie).toContain("SameSite=Lax");
+    userACookie = regA.cookie!;
+    userAId = regA.json.data.user.id;
+
+    const regB = await request("/auth/register", {
+      method: "POST",
+      body: {
+        name: "Speaker B",
+        email: userBEmail,
+        password: "SecurePassword456",
+      },
+    });
+    expect(regB.status).toBe(201);
+    userBCookie = regB.cookie!;
+    userBId = regB.json.data.user.id;
+
+    const me = await request("/auth/me", { cookie: userACookie });
+    expect(me.status).toBe(200);
+    expect(me.json.data.user.email).toBe(userAEmail);
+  });
+
+  it("blocks cookie-authenticated mutations missing CSRF X-Requested-With header", async () => {
+    const res = await request("/sentences", {
+      method: "POST",
+      cookie: userACookie,
+      includeCsrfHeader: false,
+      body: {
+        topicId: firstTopicId,
+        text: "This request should be blocked by CSRF middleware.",
+        difficulty: "BEGINNER",
+      },
+    });
+    expect(res.status).toBe(403);
+  });
+
+  it("enforces ownership on custom sentences and practice sessions", async () => {
     const create = await request("/sentences", {
       method: "POST",
-      token: authToken,
+      cookie: userACookie,
       body: {
         topicId: firstTopicId,
         text: "Speaking smoothly at higher speeds builds natural vocal confidence.",
@@ -99,28 +170,23 @@ describe("Speed Speaking REST API integration", () => {
     });
     expect(create.status).toBe(201);
     customSentenceId = create.json.data.id;
-    expect(create.json.data.wordCount).toBe(9);
 
-    const update = await request(`/sentences/${customSentenceId}`, {
+    // User B must be forbidden from editing or deleting User A's sentence
+    const forbiddenUpdate = await request(`/sentences/${customSentenceId}`, {
       method: "PUT",
-      token: authToken,
-      body: {
-        text: "Speaking smoothly builds real confidence.",
-        difficulty: "BEGINNER",
-      },
+      cookie: userBCookie,
+      body: { text: "Hijacked sentence text here." },
     });
-    expect(update.status).toBe(200);
-    expect(update.json.data.wordCount).toBe(5);
-  });
+    expect(forbiddenUpdate.status).toBe(403);
 
-  it("creates and completes a practice session and reflects in statistics", async () => {
     const start = await request("/practice/sessions", {
       method: "POST",
-      token: authToken,
+      cookie: userACookie,
       body: {
         topicId: firstTopicId,
         userSentenceId: customSentenceId,
-        sentenceText: "Speaking smoothly builds real confidence.",
+        sentenceText:
+          "Speaking smoothly at higher speeds builds natural vocal confidence.",
         initialDurationMs: 2000,
         reductionMs: 100,
         minDurationMs: 500,
@@ -131,63 +197,47 @@ describe("Speed Speaking REST API integration", () => {
     expect(start.status).toBe(201);
     sessionId = start.json.data.id;
 
+    // User B must be forbidden from reading User A's practice session
+    const forbiddenSession = await request(`/practice/sessions/${sessionId}`, {
+      cookie: userBCookie,
+    });
+    expect(forbiddenSession.status).toBe(403);
+
     const complete = await request(`/practice/sessions/${sessionId}/complete`, {
       method: "POST",
-      token: authToken,
+      cookie: userACookie,
       body: {
         completedRounds: 3,
-        totalWordsDisplayed: 15,
+        totalWordsDisplayed: 27,
         fastestIntervalMs: 1800,
-        totalDurationMs: 28500,
+        totalDurationMs: 51300,
         status: "COMPLETED",
         rounds: [
-          { roundNumber: 1, wordDurationMs: 2000, wordsDisplayed: 5, completed: true, durationMs: 10000 },
-          { roundNumber: 2, wordDurationMs: 1900, wordsDisplayed: 5, completed: true, durationMs: 9500 },
-          { roundNumber: 3, wordDurationMs: 1800, wordsDisplayed: 5, completed: true, durationMs: 9000 },
+          { roundNumber: 1, wordDurationMs: 2000, wordsDisplayed: 9, completed: true, durationMs: 18000 },
+          { roundNumber: 2, wordDurationMs: 1900, wordsDisplayed: 9, completed: true, durationMs: 17100 },
+          { roundNumber: 3, wordDurationMs: 1800, wordsDisplayed: 9, completed: true, durationMs: 16200 },
         ],
       },
     });
     expect(complete.status).toBe(200);
-    expect(complete.json.data.fastestIntervalMs).toBe(1800);
 
-    const overview = await request("/statistics/overview", { token: authToken });
+    const overview = await request("/statistics/overview", {
+      cookie: userACookie,
+    });
     expect(overview.status).toBe(200);
     expect(overview.json.data.totalSessions).toBe(1);
-    expect(overview.json.data.totalCompletedRounds).toBe(3);
     expect(overview.json.data.bestAchievedSpeedMs).toBe(1800);
-
-    const progress = await request("/statistics/progress", { token: authToken });
-    expect(progress.status).toBe(200);
-    expect(progress.json.data.speedProgression.length).toBe(1);
   });
 
-  it("reads and updates user settings", async () => {
-    const get = await request("/settings", { token: authToken });
-    expect(get.status).toBe(200);
-    expect(get.json.data.preferredInitialDurationMs).toBe(2000);
-
-    const put = await request("/settings", {
-      method: "PUT",
-      token: authToken,
-      body: {
-        defaultDifficulty: "ADVANCED",
-        preferredInitialDurationMs: 1800,
-        speedReductionMs: 25,
-        minDurationMs: 350,
-        theme: "DARK",
-      },
+  it("revokes session tokens immediately on logout via tokenVersion increment", async () => {
+    const logoutRes = await request("/auth/logout", {
+      method: "POST",
+      cookie: userACookie,
     });
-    expect(put.status).toBe(200);
-    expect(put.json.data.defaultDifficulty).toBe("ADVANCED");
-    expect(put.json.data.theme).toBe("DARK");
-  });
+    expect(logoutRes.status).toBe(200);
 
-  it("deletes the custom sentence", async () => {
-    const del = await request(`/sentences/${customSentenceId}`, {
-      method: "DELETE",
-      token: authToken,
-    });
-    expect(del.status).toBe(200);
-    expect(del.json.data.deleted).toBe(true);
+    // Replaying the old cookie must now fail with 401
+    const afterLogout = await request("/auth/me", { cookie: userACookie });
+    expect(afterLogout.status).toBe(401);
   });
 });

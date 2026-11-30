@@ -2,14 +2,23 @@ import { NextFunction, Request, Response } from "express";
 import { verifyToken } from "../utils/jwt";
 import { Errors } from "../utils/errors";
 import { prisma } from "../config/prisma";
+import { extractAuthToken } from "../utils/cookies";
 
-function extractBearerToken(req: Request): string | null {
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith("Bearer ")) {
+async function resolveVerifiedUser(req: Request) {
+  const { token } = extractAuthToken(req);
+  if (!token) return null;
+
+  const payload = verifyToken(token);
+  const user = await prisma.user.findUnique({
+    where: { id: payload.sub },
+    select: { id: true, email: true, name: true, tokenVersion: true },
+  });
+
+  if (!user || user.tokenVersion !== payload.ver) {
     return null;
   }
-  const token = header.slice(7).trim();
-  return token.length > 0 ? token : null;
+
+  return { id: user.id, email: user.email, name: user.name };
 }
 
 export async function requireAuth(
@@ -18,21 +27,10 @@ export async function requireAuth(
   next: NextFunction
 ) {
   try {
-    const token = extractBearerToken(req);
-    if (!token) {
-      return next(Errors.unauthorized("Missing or invalid authorization header"));
-    }
-
-    const payload = verifyToken(token);
-    const user = await prisma.user.findUnique({
-      where: { id: payload.sub },
-      select: { id: true, email: true, name: true },
-    });
-
+    const user = await resolveVerifiedUser(req);
     if (!user) {
-      return next(Errors.unauthorized("User account no longer exists"));
+      return next(Errors.unauthorized("Invalid or expired authentication session"));
     }
-
     req.user = user;
     return next();
   } catch {
@@ -46,23 +44,12 @@ export async function optionalAuth(
   next: NextFunction
 ) {
   try {
-    const token = extractBearerToken(req);
-    if (!token) {
-      return next();
-    }
-
-    const payload = verifyToken(token);
-    const user = await prisma.user.findUnique({
-      where: { id: payload.sub },
-      select: { id: true, email: true, name: true },
-    });
-
+    const user = await resolveVerifiedUser(req);
     if (user) {
       req.user = user;
     }
     return next();
   } catch {
-    // Invalid optional token is treated as unauthenticated guest
     return next();
   }
 }

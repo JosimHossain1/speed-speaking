@@ -1,7 +1,7 @@
 import { Difficulty, Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma";
-import { Errors } from "../utils/errors";
 import { tokenizeSentence } from "../utils/words";
+import { resolveTopicByIdOrSlug } from "../utils/topicLookup";
 
 export interface ListTopicsQuery {
   search?: string;
@@ -106,20 +106,7 @@ export async function listTopics(query: ListTopicsQuery, userId?: string) {
 }
 
 export async function findTopicByIdOrSlug(idOrSlug: string) {
-  const topic = await prisma.topic.findFirst({
-    where: {
-      OR: [{ id: idOrSlug }, { slug: idOrSlug }],
-    },
-    include: {
-      _count: {
-        select: { sentences: true },
-      },
-    },
-  });
-
-  if (!topic) {
-    throw Errors.notFound("Topic not found");
-  }
+  const topic = await resolveTopicByIdOrSlug(idOrSlug);
 
   return {
     id: topic.id,
