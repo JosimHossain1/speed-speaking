@@ -224,6 +224,46 @@ const TOPICS_DATA: SeedTopic[] = [
       { text: "The most persuasive speakers pair disciplined pacing with vivid, concrete examples that transform abstract ideas into immediate conviction.", difficulty: Difficulty.ADVANCED },
     ],
   },
+  {
+    slug: "articulation-drills",
+    name: "Articulation & Clarity",
+    description:
+      "Targeted tongue-and-mouth drills for tricky consonant clusters, th/s, v/w, and crisp fast contractions.",
+    icon: "AudioWaveform",
+    sortOrder: 11,
+    sentences: [
+      { text: "Think through three thoughtful themes this Thursday.", difficulty: Difficulty.BEGINNER },
+      { text: "Very vivid voices vibrate smoothly with warm rhythm.", difficulty: Difficulty.BEGINNER },
+      { text: "She specifically asked for fresh statistics on Friday.", difficulty: Difficulty.BEGINNER },
+      { text: "We would have finished earlier if we had started together.", difficulty: Difficulty.BEGINNER },
+      { text: "Actually, I specifically scheduled three thorough walkthroughs for Thursday afternoon.", difficulty: Difficulty.INTERMEDIATE },
+      { text: "Clear consonant endings make fast conversational English noticeably easier to follow.", difficulty: Difficulty.INTERMEDIATE },
+      { text: "They should have verified whether the weather would worsen before leaving.", difficulty: Difficulty.INTERMEDIATE },
+      { text: "Strong breathing control supports smooth phrasing through long multi-syllable expressions.", difficulty: Difficulty.INTERMEDIATE },
+      { text: "Articulating subtle distinctions between similar vowels and crisp final consonants dramatically elevates executive clarity under pressure.", difficulty: Difficulty.ADVANCED },
+      { text: "Practicing deliberate pronunciation of complex clusters like strengths, sixths, and comfortably removes physical mouth hesitation permanently.", difficulty: Difficulty.ADVANCED },
+    ],
+  },
+  {
+    slug: "real-life-scenarios",
+    name: "Real-Life Scenarios",
+    description:
+      "High-pressure real scripts for job interviews, daily standups, client calls, and diplomatic meetings.",
+    icon: "BriefcaseBusiness",
+    sortOrder: 12,
+    sentences: [
+      { text: "Thanks for having me today; I am excited to discuss this role.", difficulty: Difficulty.BEGINNER },
+      { text: "Yesterday I wrapped up the API tests and today I am starting the UI.", difficulty: Difficulty.BEGINNER },
+      { text: "Hi, I have a reservation under my name for two nights.", difficulty: Difficulty.BEGINNER },
+      { text: "Could we pause for a moment to align on the next action items?", difficulty: Difficulty.BEGINNER },
+      { text: "That is a fair point, though I think phasing the rollout reduces our operational risk.", difficulty: Difficulty.INTERMEDIATE },
+      { text: "In my last project, I turned a delayed launch around by simplifying the onboarding flow.", difficulty: Difficulty.INTERMEDIATE },
+      { text: "I want to flag one potential blocker early so the team has time to adjust smoothly.", difficulty: Difficulty.INTERMEDIATE },
+      { text: "Let me summarize what we agreed on so everyone leaves this call with total clarity.", difficulty: Difficulty.INTERMEDIATE },
+      { text: "While I appreciate the urgency behind that proposal, investing two extra days in architecture now will prevent costly regressions later.", difficulty: Difficulty.ADVANCED },
+      { text: "Looking ahead to the next quarter, my priority is scaling measurable impact while mentoring teammates to take fuller ownership.", difficulty: Difficulty.ADVANCED },
+    ],
+  },
 ];
 
 async function main() {

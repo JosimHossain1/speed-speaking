@@ -91,12 +91,16 @@ describe("Speed Speaking REST API & Security integration", () => {
   it("lists seeded topics and sentences for guests", async () => {
     const { status, json } = await request("/topics");
     expect(status).toBe(200);
-    expect(json.data.length).toBe(10);
+    expect(json.data.length).toBe(12);
     firstTopicId = json.data[0].id;
 
     const sentencesRes = await request(`/topics/${firstTopicId}/sentences`);
     expect(sentencesRes.status).toBe(200);
     expect(sentencesRes.json.data.sentences.length).toBeGreaterThanOrEqual(10);
+
+    const sprintRes = await request("/statistics/daily-sprint");
+    expect(sprintRes.status).toBe(200);
+    expect(sprintRes.json.data.items.length).toBe(3);
   });
 
   it("rejects weak passwords lacking numbers", async () => {
