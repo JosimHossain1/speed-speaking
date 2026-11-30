@@ -15,7 +15,7 @@ export function InteractiveDemo() {
       sentence: DEMO_SENTENCE,
       initialDurationMs: 1400,
       reductionMs: 200,
-      minDurationMs: 600,
+      minDurationMs: 100,
       maxRounds: 5,
       difficulty: "INTERMEDIATE",
       roundTransitionMs: 0,

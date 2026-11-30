@@ -31,7 +31,7 @@ export function useSpeedEngine({
   const sentence = config?.sentence ?? "";
   const initialDurationMs = config?.initialDurationMs ?? 2000;
   const reductionMs = config?.reductionMs ?? 200;
-  const minDurationMs = config?.minDurationMs ?? 1;
+  const minDurationMs = config?.minDurationMs ?? 100;
   const maxRounds = config?.maxRounds ?? 20;
   const difficulty = config?.difficulty ?? "INTERMEDIATE";
   const roundTransitionMs = config?.roundTransitionMs ?? 0;

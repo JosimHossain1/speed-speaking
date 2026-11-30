@@ -40,9 +40,9 @@ export function SpeedParametersForm({
       <Input
         label="Minimum duration (ms)"
         type="number"
-        min={1}
+        min={100}
         max={5000}
-        step={1}
+        step={50}
         value={values.minDurationMs}
         onChange={(e) => onChange({ minDurationMs: Number(e.target.value) })}
       />
