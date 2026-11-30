@@ -152,9 +152,9 @@ function PracticeSetupContent() {
   const schedulePreview = useMemo(
     () =>
       buildRoundSchedulePreview({
-        initialDurationMs: Math.max(200, initialDurationMs),
+        initialDurationMs: Math.max(1, initialDurationMs),
         reductionMs: Math.max(0, reductionMs),
-        minDurationMs: Math.max(150, Math.min(minDurationMs, initialDurationMs)),
+        minDurationMs: Math.max(1, Math.min(minDurationMs, initialDurationMs)),
         maxRounds: Math.max(1, maxRounds),
       }),
     [initialDurationMs, reductionMs, minDurationMs, maxRounds]
@@ -247,12 +247,12 @@ function PracticeSetupContent() {
     }
 
     const safeInitial = Math.max(
-      300,
+      1,
       Math.min(10000, Number(initialDurationMs) || 2000)
     );
     const safeMin = Math.max(
-      150,
-      Math.min(safeInitial, Number(minDurationMs) || 400)
+      1,
+      Math.min(safeInitial, Number(minDurationMs) || 1)
     );
     const safeReduction = Math.max(0, Math.min(1000, Number(reductionMs) || 0));
     const safeRounds = Math.max(1, Math.min(100, Number(maxRounds) || 20));

@@ -3,8 +3,8 @@ import { z } from "zod";
 const difficultyEnum = z.enum(["BEGINNER", "INTERMEDIATE", "ADVANCED"]);
 
 const roundInputSchema = z.object({
-  roundNumber: z.number().int().min(1).max(200),
-  wordDurationMs: z.number().int().min(100).max(10000),
+  roundNumber: z.number().int().min(1).max(100000),
+  wordDurationMs: z.number().int().min(1).max(10000),
   wordsDisplayed: z.number().int().min(0).max(500),
   completed: z.boolean().default(true),
   durationMs: z.number().int().min(0).max(3600000).default(0),
@@ -17,10 +17,10 @@ export const createSessionSchema = z.object({
       sentenceId: z.string().trim().min(1).optional().nullable(),
       userSentenceId: z.string().trim().min(1).optional().nullable(),
       sentenceText: z.string().trim().min(3).max(500),
-      initialDurationMs: z.number().int().min(300).max(10000),
-      reductionMs: z.number().int().min(0).max(1000),
-      minDurationMs: z.number().int().min(150).max(5000),
-      maxRounds: z.number().int().min(1).max(100),
+      initialDurationMs: z.number().int().min(1).max(10000),
+      reductionMs: z.number().int().min(0).max(2000),
+      minDurationMs: z.number().int().min(1).max(5000),
+      maxRounds: z.number().int().min(1).max(1000),
       difficulty: difficultyEnum.default("INTERMEDIATE"),
     })
     .refine((data) => data.minDurationMs <= data.initialDurationMs, {
@@ -50,12 +50,12 @@ export const updateSessionSchema = z.object({
     id: z.string().trim().min(1),
   }),
   body: z.object({
-    completedRounds: z.number().int().min(0).max(200).optional(),
-    totalWordsDisplayed: z.number().int().min(0).max(50000).optional(),
-    fastestIntervalMs: z.number().int().min(100).max(10000).optional().nullable(),
+    completedRounds: z.number().int().min(0).max(100000).optional(),
+    totalWordsDisplayed: z.number().int().min(0).max(1000000).optional(),
+    fastestIntervalMs: z.number().int().min(1).max(10000).optional().nullable(),
     totalDurationMs: z.number().int().min(0).max(86400000).optional(),
     status: z.enum(["IN_PROGRESS", "COMPLETED", "ABANDONED"]).optional(),
-    rounds: z.array(roundInputSchema).optional(),
+    rounds: z.array(roundInputSchema).max(200).optional(),
   }),
 });
 
@@ -64,11 +64,11 @@ export const completeSessionSchema = z.object({
     id: z.string().trim().min(1),
   }),
   body: z.object({
-    completedRounds: z.number().int().min(0).max(200),
-    totalWordsDisplayed: z.number().int().min(0).max(50000),
-    fastestIntervalMs: z.number().int().min(100).max(10000).nullable().optional(),
+    completedRounds: z.number().int().min(0).max(100000),
+    totalWordsDisplayed: z.number().int().min(0).max(1000000),
+    fastestIntervalMs: z.number().int().min(1).max(10000).nullable().optional(),
     totalDurationMs: z.number().int().min(0).max(86400000),
     status: z.enum(["COMPLETED", "ABANDONED"]).default("COMPLETED"),
-    rounds: z.array(roundInputSchema).default([]),
+    rounds: z.array(roundInputSchema).max(200).default([]),
   }),
 });

@@ -11,23 +11,36 @@ export function WordStage({
   snapshot: SpeedEngineSnapshot | null;
 }) {
   const isPaused = snapshot?.phase === "paused";
+  const durationMs = snapshot?.currentWordDurationMs ?? 2000;
+  // Disable animated exit/enter wait at ultra-high speeds (<250ms) so words never lag behind the clock
+  const useInstantSwap = durationMs < 250;
 
   return (
     <main className="relative flex-1 flex flex-col items-center justify-center px-6 text-center">
       <div className="w-full max-w-5xl flex flex-col items-center justify-center">
         <div className="min-h-[140px] sm:min-h-[190px] flex items-center justify-center">
-          <AnimatePresence mode="wait">
-            <motion.span
-              key={`${snapshot?.currentRound}-${snapshot?.currentWordIndex}`}
-              initial={{ opacity: 0, scale: 0.94 }}
-              animate={{ opacity: isPaused ? 0.35 : 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 1.02 }}
-              transition={{ duration: 0.075, ease: "easeOut" }}
-              className="text-5xl sm:text-7xl md:text-8xl lg:text-[96px] font-semibold tracking-tight leading-none text-zinc-50 break-words"
+          {useInstantSwap ? (
+            <span
+              className={`text-5xl sm:text-7xl md:text-8xl lg:text-[96px] font-semibold tracking-tight leading-none text-zinc-50 break-words transition-opacity duration-75 ${
+                isPaused ? "opacity-35" : "opacity-100"
+              }`}
             >
               {snapshot?.currentWord ?? ""}
-            </motion.span>
-          </AnimatePresence>
+            </span>
+          ) : (
+            <AnimatePresence mode="wait">
+              <motion.span
+                key={`${snapshot?.currentRound}-${snapshot?.currentWordIndex}`}
+                initial={{ opacity: 0, scale: 0.94 }}
+                animate={{ opacity: isPaused ? 0.35 : 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 1.02 }}
+                transition={{ duration: 0.065, ease: "easeOut" }}
+                className="text-5xl sm:text-7xl md:text-8xl lg:text-[96px] font-semibold tracking-tight leading-none text-zinc-50 break-words"
+              >
+                {snapshot?.currentWord ?? ""}
+              </motion.span>
+            </AnimatePresence>
+          )}
         </div>
 
         <div className="mt-10 w-44 sm:w-56 h-[2px] rounded-full bg-zinc-800/90 overflow-hidden">

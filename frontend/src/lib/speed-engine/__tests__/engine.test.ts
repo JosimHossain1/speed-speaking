@@ -53,12 +53,13 @@ describe("Speed profiles & calculations", () => {
     ]);
   });
 
-  it("never computes an interval lower than minDurationMs or negative", () => {
-    expect(calculateRoundDuration(1, 2000, 100, 500)).toBe(2000);
-    expect(calculateRoundDuration(2, 2000, 100, 500)).toBe(1900);
-    expect(calculateRoundDuration(16, 2000, 100, 500)).toBe(500);
-    expect(calculateRoundDuration(50, 2000, 100, 500)).toBe(500);
-    expect(calculateRoundDuration(99, 500, 300, 0)).toBe(100);
+  it("never computes an interval lower than minDurationMs or negative, supporting down to 1ms", () => {
+    expect(calculateRoundDuration(1, 2000, 200, 1)).toBe(2000);
+    expect(calculateRoundDuration(2, 2000, 200, 1)).toBe(1800);
+    expect(calculateRoundDuration(10, 2000, 200, 1)).toBe(200);
+    expect(calculateRoundDuration(11, 2000, 200, 1)).toBe(1);
+    expect(calculateRoundDuration(50, 2000, 200, 1)).toBe(1);
+    expect(calculateRoundDuration(99, 500, 300, 0)).toBe(1);
   });
 
   it("calculates planned rounds stopping at minDurationMs or maxRounds", () => {

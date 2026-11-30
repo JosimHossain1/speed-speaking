@@ -81,9 +81,9 @@ export class ProgressiveSpeedEngine {
     callbacks: SpeedEngineCallbacks = {},
     clock?: ClockAdapter
   ) {
-    const safeInitial = Math.max(150, Math.round(config.initialDurationMs));
+    const safeInitial = Math.max(1, Math.round(config.initialDurationMs));
     const safeMin = Math.max(
-      100,
+      1,
       Math.min(safeInitial, Math.round(config.minDurationMs))
     );
     const safeReduction = Math.max(0, Math.round(config.reductionMs));

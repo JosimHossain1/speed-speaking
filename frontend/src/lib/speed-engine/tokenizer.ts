@@ -22,7 +22,7 @@ export function calculateRoundDuration(
   reductionMs: number,
   minDurationMs: number
 ): number {
-  const safeMin = Math.max(100, Math.min(minDurationMs, initialDurationMs));
+  const safeMin = Math.max(1, Math.min(minDurationMs, initialDurationMs));
   const safeReduction = Math.max(0, reductionMs);
   const raw = initialDurationMs - (Math.max(1, roundNumber) - 1) * safeReduction;
   return Math.max(safeMin, raw);
@@ -37,7 +37,7 @@ export function calculatePlannedRounds(config: Pick<
   "initialDurationMs" | "reductionMs" | "minDurationMs" | "maxRounds" | "stopAtMinDuration"
 >): number {
   const safeMax = Math.max(1, config.maxRounds);
-  const safeMin = Math.max(100, Math.min(config.minDurationMs, config.initialDurationMs));
+  const safeMin = Math.max(1, Math.min(config.minDurationMs, config.initialDurationMs));
   const safeReduction = Math.max(0, config.reductionMs);
 
   if (config.stopAtMinDuration === false || safeReduction === 0) {

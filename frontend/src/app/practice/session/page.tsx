@@ -20,6 +20,7 @@ export default function ActivePracticePage() {
 
   const backendSessionIdRef = useRef<string | null>(null);
   const finalizingRef = useRef(false);
+  const lastSyncTimestampRef = useRef(0);
 
   useScrollLock(true);
 
@@ -73,7 +74,8 @@ export default function ActivePracticePage() {
             fastestIntervalMs: summary.fastestIntervalMs,
             totalDurationMs: summary.totalDurationMs,
             status: summary.status,
-            rounds: summary.rounds,
+            // Persist up to 100 detailed round snapshots while keeping full totals accurate
+            rounds: summary.rounds.slice(0, 100),
           });
           savedToAccount = true;
         } catch {
@@ -119,7 +121,15 @@ export default function ActivePracticePage() {
     callbacks: {
       onRoundComplete: (round) => {
         const sessionId = backendSessionIdRef.current;
-        if (user && sessionId) {
+        const now = Date.now();
+        // Throttle mid-session DB syncs to avoid flooding API during ultra-fast 1ms loops
+        if (
+          user &&
+          sessionId &&
+          round.roundNumber <= 100 &&
+          now - lastSyncTimestampRef.current >= 2000
+        ) {
+          lastSyncTimestampRef.current = now;
           void practiceApi
             .updateSession(sessionId, {
               completedRounds: round.roundNumber,
