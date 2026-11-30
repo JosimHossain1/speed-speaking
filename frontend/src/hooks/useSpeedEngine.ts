@@ -34,8 +34,9 @@ export function useSpeedEngine({
   const minDurationMs = config?.minDurationMs ?? 400;
   const maxRounds = config?.maxRounds ?? 20;
   const difficulty = config?.difficulty ?? "INTERMEDIATE";
-  const roundTransitionMs = config?.roundTransitionMs ?? 1200;
+  const roundTransitionMs = config?.roundTransitionMs ?? 0;
   const stopAtMinDuration = config?.stopAtMinDuration ?? true;
+  const continuousAtMinDuration = config?.continuousAtMinDuration ?? true;
   const autoPauseOnHidden = config?.autoPauseOnHidden ?? true;
 
   useEffect(() => {
@@ -51,6 +52,7 @@ export function useSpeedEngine({
         difficulty,
         roundTransitionMs,
         stopAtMinDuration,
+        continuousAtMinDuration,
         autoPauseOnHidden,
       },
       {
@@ -81,6 +83,7 @@ export function useSpeedEngine({
     difficulty,
     roundTransitionMs,
     stopAtMinDuration,
+    continuousAtMinDuration,
     autoPauseOnHidden,
     autoStart,
   ]);

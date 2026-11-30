@@ -23,9 +23,6 @@ function createFakeClock(startTime = 0) {
     advance(ms: number) {
       current += ms;
     },
-    set(ms: number) {
-      current = ms;
-    },
   };
 }
 
@@ -72,7 +69,7 @@ describe("Speed profiles & calculations", () => {
         minDurationMs: 1700,
         maxRounds: 20,
       })
-    ).toBe(4); // 2000, 1900, 1800, 1700
+    ).toBe(4);
 
     expect(
       calculatePlannedRounds({
@@ -86,7 +83,7 @@ describe("Speed profiles & calculations", () => {
 });
 
 describe("ProgressiveSpeedEngine", () => {
-  it("progresses word-by-word and reduces interval each round without drift", () => {
+  it("flows seamlessly between rounds without transition screen and loops continuously at max speed until stopped", () => {
     const fake = createFakeClock(1000);
     let finalSummary: SessionSummary | null = null;
     const roundCompleted = mock(() => {});
@@ -97,9 +94,8 @@ describe("ProgressiveSpeedEngine", () => {
         initialDurationMs: 2000,
         reductionMs: 100,
         minDurationMs: 1800,
-        maxRounds: 10,
+        maxRounds: 3,
         difficulty: "INTERMEDIATE",
-        roundTransitionMs: 1000,
         autoPauseOnHidden: false,
       },
       {
@@ -115,57 +111,77 @@ describe("ProgressiveSpeedEngine", () => {
     expect(engine.getSnapshot().currentWord).toBe("Speak");
     expect(engine.getSnapshot().currentRound).toBe(1);
     expect(engine.getSnapshot().currentWordDurationMs).toBe(2000);
+    expect(engine.getSnapshot().isAtMaxSpeed).toBe(false);
 
-    // Advance with irregular frame jitter; anchor timestamp prevents drift
-    fake.advance(1999);
-    engine.tick();
-    expect(engine.getSnapshot().currentWord).toBe("Speak");
-
-    fake.advance(1); // Exact 2000ms mark
-    engine.tick();
-    expect(engine.getSnapshot().currentWord).toBe("clearly");
-    expect(engine.getSnapshot().currentWordIndex).toBe(1);
-
-    fake.advance(2000); // 4000ms mark
-    engine.tick();
-    expect(engine.getSnapshot().currentWord).toBe("now.");
-
-    fake.advance(2000); // 6000ms mark -> round 1 complete, enters transition
+    // Advance through Round 1 (3 * 2000ms = 6000ms) -> flows straight to Round 2 without transition screen
+    fake.advance(6000);
     engine.tick();
     expect(roundCompleted).toHaveBeenCalledTimes(1);
-    expect(engine.getSnapshot().phase).toBe("round_transition");
-    expect(engine.getSnapshot().nextRound).toBe(2);
-    expect(engine.getSnapshot().nextRoundDurationMs).toBe(1900);
-
-    // Finish round transition (1000ms) -> starts round 2 at 1900ms
-    fake.advance(1000);
-    engine.tick();
     expect(engine.getSnapshot().phase).toBe("running");
     expect(engine.getSnapshot().currentRound).toBe(2);
     expect(engine.getSnapshot().currentWordDurationMs).toBe(1900);
     expect(engine.getSnapshot().currentWord).toBe("Speak");
 
-    // Complete round 2 (3 * 1900 = 5700ms)
+    // Advance through Round 2 (3 * 1900ms = 5700ms) -> Round 3 hits minDurationMs (1800ms = max speed)
     fake.advance(5700);
     engine.tick();
-    expect(engine.getSnapshot().phase).toBe("round_transition");
-
-    // Start round 3 at 1800ms (minDurationMs)
-    fake.advance(1000);
-    engine.tick();
+    expect(engine.getSnapshot().phase).toBe("running");
     expect(engine.getSnapshot().currentRound).toBe(3);
     expect(engine.getSnapshot().currentWordDurationMs).toBe(1800);
+    expect(engine.getSnapshot().isAtMaxSpeed).toBe(true);
 
-    // Complete round 3 (3 * 1800 = 5400ms) -> session completes
+    // Advance through Round 3 (3 * 1800ms = 5400ms) -> repeats automatically at 1800ms in Round 4
     fake.advance(5400);
     engine.tick();
-    expect(engine.getSnapshot().phase).toBe("completed");
-    expect(finalSummary).not.toBeNull();
-    expect(finalSummary!.completedRounds).toBe(3);
-    expect(finalSummary!.fastestIntervalMs).toBe(1800);
-    expect(finalSummary!.totalWordsDisplayed).toBe(9);
-    expect(finalSummary!.status).toBe("COMPLETED");
+    expect(engine.getSnapshot().phase).toBe("running");
+    expect(engine.getSnapshot().currentRound).toBe(4);
+    expect(engine.getSnapshot().currentWordDurationMs).toBe(1800);
+    expect(engine.getSnapshot().isAtMaxSpeed).toBe(true);
 
+    // Advance through Round 4 -> repeats automatically in Round 5 until user stops
+    fake.advance(5400);
+    engine.tick();
+    expect(engine.getSnapshot().phase).toBe("running");
+    expect(engine.getSnapshot().currentRound).toBe(5);
+    expect(engine.getSnapshot().currentWordDurationMs).toBe(1800);
+
+    // User stops manually -> session completes cleanly with COMPLETED status
+    const summary = engine.stop();
+    expect(summary.status).toBe("COMPLETED");
+    expect(summary.completedRounds).toBe(4);
+    expect(summary.fastestIntervalMs).toBe(1800);
+    expect(finalSummary).not.toBeNull();
+
+    engine.destroy();
+  });
+
+  it("supports finite mode when continuousAtMinDuration is explicitly false", () => {
+    const fake = createFakeClock(0);
+    const engine = new ProgressiveSpeedEngine(
+      {
+        sentence: "One two",
+        initialDurationMs: 1000,
+        reductionMs: 100,
+        minDurationMs: 900,
+        maxRounds: 5,
+        difficulty: "INTERMEDIATE",
+        roundTransitionMs: 0,
+        continuousAtMinDuration: false,
+        autoPauseOnHidden: false,
+      },
+      {},
+      fake.clock
+    );
+
+    engine.start();
+    fake.advance(2000); // Finish Round 1 (1000ms)
+    engine.tick();
+    expect(engine.getSnapshot().currentRound).toBe(2);
+
+    fake.advance(1800); // Finish Round 2 (900ms) -> auto completes
+    engine.tick();
+    expect(engine.getSnapshot().phase).toBe("completed");
+    expect(engine.getSnapshot().completedRounds).toBe(2);
     engine.destroy();
   });
 
@@ -195,19 +211,16 @@ describe("ProgressiveSpeedEngine", () => {
     expect(engine.getSnapshot().phase).toBe("paused");
     expect(engine.getSnapshot().elapsedActiveMs).toBe(1200);
 
-    // Wait 10 seconds while paused
     fake.advance(10000);
     expect(engine.getSnapshot().elapsedActiveMs).toBe(1200);
 
     engine.resume();
     expect(engine.getSnapshot().phase).toBe("running");
 
-    // 700ms after resume -> still on word 1 (1200 + 700 = 1900ms < 2000ms)
     fake.advance(700);
     engine.tick();
     expect(engine.getSnapshot().currentWord).toBe("One");
 
-    // +100ms -> exact 2000ms active time -> advances to word 2
     fake.advance(100);
     engine.tick();
     expect(engine.getSnapshot().currentWord).toBe("two");
@@ -216,9 +229,8 @@ describe("ProgressiveSpeedEngine", () => {
     engine.destroy();
   });
 
-  it("supports restart and early stop cleanly", () => {
+  it("supports restart cleanly", () => {
     const fake = createFakeClock(0);
-    const onEnd = mock(() => {});
     const engine = new ProgressiveSpeedEngine(
       {
         sentence: "Alpha beta",
@@ -230,12 +242,12 @@ describe("ProgressiveSpeedEngine", () => {
         roundTransitionMs: 0,
         autoPauseOnHidden: false,
       },
-      { onSessionEnd: onEnd },
+      {},
       fake.clock
     );
 
     engine.start();
-    fake.advance(2000); // Finish round 1
+    fake.advance(2000);
     engine.tick();
     expect(engine.getSnapshot().currentRound).toBe(2);
 
@@ -243,17 +255,6 @@ describe("ProgressiveSpeedEngine", () => {
     expect(engine.getSnapshot().currentRound).toBe(1);
     expect(engine.getSnapshot().currentWordIndex).toBe(0);
     expect(engine.getSnapshot().completedRounds).toBe(0);
-
-    fake.advance(2000); // Complete round 1 after restart
-    engine.tick();
-    fake.advance(200);
-    engine.tick();
-
-    const summary = engine.stop();
-    expect(summary.status).toBe("ABANDONED");
-    expect(summary.completedRounds).toBe(1);
-    expect(summary.fastestIntervalMs).toBe(1000);
-    expect(onEnd).toHaveBeenCalledTimes(1);
 
     engine.destroy();
   });

@@ -49,7 +49,7 @@ const DEFAULT_CONFIG: ActivePracticeConfig = {
   reductionMs: SPEED_PROFILES.INTERMEDIATE.reductionMs,
   minDurationMs: SPEED_PROFILES.INTERMEDIATE.minDurationMs,
   maxRounds: SPEED_PROFILES.INTERMEDIATE.maxRounds,
-  roundTransitionMs: 1200,
+  roundTransitionMs: 0,
 };
 
 export const usePracticeStore = create<PracticeState>()(

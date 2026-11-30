@@ -82,7 +82,10 @@ export class ProgressiveSpeedEngine {
     clock?: ClockAdapter
   ) {
     const safeInitial = Math.max(150, Math.round(config.initialDurationMs));
-    const safeMin = Math.max(100, Math.min(safeInitial, Math.round(config.minDurationMs)));
+    const safeMin = Math.max(
+      100,
+      Math.min(safeInitial, Math.round(config.minDurationMs))
+    );
     const safeReduction = Math.max(0, Math.round(config.reductionMs));
     const safeMaxRounds = Math.max(1, Math.round(config.maxRounds));
 
@@ -93,8 +96,9 @@ export class ProgressiveSpeedEngine {
       minDurationMs: safeMin,
       maxRounds: safeMaxRounds,
       difficulty: config.difficulty,
-      roundTransitionMs: config.roundTransitionMs ?? 1200,
+      roundTransitionMs: config.roundTransitionMs ?? 0,
       stopAtMinDuration: config.stopAtMinDuration ?? true,
+      continuousAtMinDuration: config.continuousAtMinDuration ?? true,
       autoPauseOnHidden: config.autoPauseOnHidden ?? true,
     };
 
@@ -126,8 +130,12 @@ export class ProgressiveSpeedEngine {
 
   public getSnapshot(): SpeedEngineSnapshot {
     const isTransition = this.phase === "round_transition";
-    const nextRound =
-      this.currentRound < this.plannedTotalRounds ? this.currentRound + 1 : null;
+    const isAtMaxSpeed = this.currentWordDurationMs <= this.config.minDurationMs;
+    const hasNextRound =
+      this.config.continuousAtMinDuration ||
+      this.currentRound < this.plannedTotalRounds;
+
+    const nextRound = hasNextRound ? this.currentRound + 1 : null;
     const nextRoundDurationMs =
       nextRound !== null
         ? calculateRoundDuration(
@@ -151,8 +159,10 @@ export class ProgressiveSpeedEngine {
               );
 
     const completedRounds = this.roundsHistory.filter((r) => r.completed).length;
+
+    // Progress fills smoothly toward top speed (minDurationMs), staying at 100% while looping at max speed
     const overallProgress =
-      this.phase === "completed"
+      this.phase === "completed" || isAtMaxSpeed
         ? 1
         : Math.min(
             1,
@@ -173,6 +183,8 @@ export class ProgressiveSpeedEngine {
       nextRound,
       nextRoundDurationMs,
       currentWordDurationMs: this.currentWordDurationMs,
+      isAtMaxSpeed,
+      continuousAtMinDuration: this.config.continuousAtMinDuration,
       difficulty: this.config.difficulty,
       wordProgress: this.wordProgress,
       roundProgress,
@@ -242,7 +254,6 @@ export class ProgressiveSpeedEngine {
     const now = this.clock.now();
     const pausedDuration = Math.max(0, now - this.pausedAtTimestamp);
 
-    // Shift anchors forward by exact pause duration so zero drift occurs
     if (this.previousActivePhase === "running") {
       this.roundAnchorTimestamp += pausedDuration;
     } else if (this.previousActivePhase === "round_transition") {
@@ -284,7 +295,6 @@ export class ProgressiveSpeedEngine {
       );
     }
 
-    // Record partial round if stopped mid-round and at least 1 word was shown
     if (
       this.phase === "running" ||
       (this.phase === "paused" && this.previousActivePhase === "running")
@@ -308,16 +318,18 @@ export class ProgressiveSpeedEngine {
     this.pauseReason = null;
     this.previousActivePhase = null;
 
-    const summary = this.buildSummary("ABANDONED");
+    const completedCount = this.roundsHistory.filter((r) => r.completed).length;
+    const finalStatus =
+      this.config.continuousAtMinDuration && completedCount > 0
+        ? "COMPLETED"
+        : "ABANDONED";
+
+    const summary = this.buildSummary(finalStatus);
     this.emit();
     this.emitSessionEndOnce(summary);
     return summary;
   }
 
-  /**
-   * Manually advances internal clock evaluation. Useful for deterministic unit tests
-   * as well as the internal animation frame loop.
-   */
   public tick(): void {
     if (this.phase !== "running" && this.phase !== "round_transition") {
       return;
@@ -390,7 +402,6 @@ export class ProgressiveSpeedEngine {
   }
 
   private completeCurrentRound(now: number): void {
-    // Account for any remaining words in this round if frame skipped
     const remainingWordsInRound = this.words.length - 1 - this.currentWordIndex;
     if (remainingWordsInRound > 0) {
       this.totalWordsDisplayed += remainingWordsInRound;
@@ -412,7 +423,10 @@ export class ProgressiveSpeedEngine {
 
     this.callbacks.onRoundComplete?.(roundSummary);
 
-    const reachedFinalRound = this.currentRound >= this.plannedTotalRounds;
+    // Only auto-end when continuousAtMinDuration is explicitly disabled
+    const reachedFinalRound =
+      !this.config.continuousAtMinDuration &&
+      this.currentRound >= this.plannedTotalRounds;
 
     if (reachedFinalRound) {
       this.activeTimeAccumulatedMs += Math.max(

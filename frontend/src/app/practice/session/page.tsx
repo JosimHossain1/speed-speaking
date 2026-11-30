@@ -105,8 +105,8 @@ export default function ActivePracticePage() {
             minDurationMs: config.minDurationMs,
             maxRounds: config.maxRounds,
             difficulty: config.difficulty,
-            roundTransitionMs: config.roundTransitionMs ?? 1200,
-            stopAtMinDuration: true,
+            roundTransitionMs: 0,
+            continuousAtMinDuration: true,
             autoPauseOnHidden: true,
           }
         : null,
@@ -166,7 +166,6 @@ export default function ActivePracticePage() {
     <div className="fixed inset-0 z-50 flex flex-col bg-[#09090b] text-zinc-50 select-none overflow-hidden">
       <PracticeHud
         currentRound={snapshot?.currentRound ?? 1}
-        plannedTotalRounds={snapshot?.plannedTotalRounds ?? config.maxRounds}
         currentWordDurationMs={
           snapshot?.currentWordDurationMs ?? config.initialDurationMs
         }
@@ -174,6 +173,7 @@ export default function ActivePracticePage() {
         totalWords={snapshot?.totalWords ?? 1}
         difficulty={config.difficulty}
         overallProgress={snapshot?.overallProgress ?? 0}
+        isAtMaxSpeed={snapshot?.isAtMaxSpeed ?? false}
         onExit={handleExit}
       />
 

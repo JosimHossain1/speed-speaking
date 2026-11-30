@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Pause, Play, RotateCcw } from "lucide-react";
+import { ArrowRight, Pause, Play, Repeat, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useSpeedEngine } from "@/hooks/useSpeedEngine";
 
@@ -18,16 +18,16 @@ export function InteractiveDemo() {
       minDurationMs: 600,
       maxRounds: 5,
       difficulty: "INTERMEDIATE",
-      roundTransitionMs: 900,
+      roundTransitionMs: 0,
+      continuousAtMinDuration: true,
       autoPauseOnHidden: true,
     },
     autoStart: false,
   });
 
-  const isRunning =
-    snapshot?.phase === "running" || snapshot?.phase === "round_transition";
+  const isRunning = snapshot?.phase === "running";
   const isPaused = snapshot?.phase === "paused";
-  const isCompleted = snapshot?.phase === "completed";
+  const isAtMaxSpeed = snapshot?.isAtMaxSpeed ?? false;
 
   const handleToggle = () => {
     if (!snapshot) return;
@@ -61,81 +61,56 @@ export function InteractiveDemo() {
             Live Interactive Demo
           </span>
         </div>
-        <div className="flex items-center gap-4 font-mono text-zinc-300">
+        <div className="flex items-center gap-3 font-mono text-zinc-300">
           <span>
-            Round{" "}
-            <strong className="text-white">{snapshot?.currentRound ?? 1}</strong>
-            <span className="text-zinc-500">
-              /{snapshot?.plannedTotalRounds ?? 5}
-            </span>
+            Round <strong className="text-white">{snapshot?.currentRound ?? 1}</strong>
           </span>
-          <span className="rounded-md bg-zinc-900 border border-zinc-800 px-2 py-0.5 text-blue-400">
+          <span
+            className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 ${
+              isAtMaxSpeed
+                ? "bg-emerald-950/60 border-emerald-800 text-emerald-400"
+                : "bg-zinc-900 border-zinc-800 text-blue-400"
+            }`}
+          >
+            {isAtMaxSpeed && <Repeat className="h-3 w-3" />}
             {snapshot?.currentWordDurationMs ?? 1400} ms
           </span>
         </div>
       </div>
 
       <div className="relative flex flex-col items-center justify-center min-h-[240px] sm:min-h-[270px] px-6 py-10 text-center">
-        {snapshot?.phase === "round_transition" ? (
-          <motion.div
-            key="transition"
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="space-y-2"
-          >
-            <p className="font-mono text-xs uppercase tracking-[0.2em] text-blue-400">
-              Speed Increasing
-            </p>
-            <p className="text-3xl sm:text-4xl font-semibold tracking-tight text-white">
-              Round {snapshot.nextRound}
-            </p>
-            <p className="font-mono text-sm text-zinc-400">
-              {snapshot.nextRoundDurationMs} ms per word
-            </p>
-          </motion.div>
-        ) : isCompleted ? (
-          <div className="space-y-3">
-            <p className="font-mono text-xs uppercase tracking-[0.2em] text-emerald-400">
-              Demo Complete
-            </p>
-            <p className="text-2xl sm:text-3xl font-semibold text-white">
-              Reached {snapshot?.fastestIntervalMs} ms/word
-            </p>
-            <p className="text-sm text-zinc-400 max-w-md">
-              Notice how the exact same sentence felt faster and smoother by
-              round five.
-            </p>
+        <div className="w-full flex flex-col items-center justify-center">
+          <div className="h-24 sm:h-28 flex items-center justify-center">
+            <AnimatePresence mode="wait">
+              <motion.span
+                key={`${snapshot?.currentRound}-${snapshot?.currentWordIndex}`}
+                initial={{ opacity: 0, scale: 0.94, y: 4 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 1.02 }}
+                transition={{ duration: 0.075, ease: "easeOut" }}
+                className="text-4xl sm:text-6xl font-semibold tracking-tight text-white select-none"
+              >
+                {snapshot?.phase === "idle"
+                  ? "Ready?"
+                  : snapshot?.currentWord ?? "I"}
+              </motion.span>
+            </AnimatePresence>
           </div>
-        ) : (
-          <div className="w-full flex flex-col items-center justify-center">
-            <div className="h-24 sm:h-28 flex items-center justify-center">
-              <AnimatePresence mode="wait">
-                <motion.span
-                  key={`${snapshot?.currentRound}-${snapshot?.currentWordIndex}`}
-                  initial={{ opacity: 0, scale: 0.94, y: 4 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 1.02 }}
-                  transition={{ duration: 0.085, ease: "easeOut" }}
-                  className="text-4xl sm:text-6xl font-semibold tracking-tight text-white select-none"
-                >
-                  {snapshot?.phase === "idle"
-                    ? "Ready?"
-                    : snapshot?.currentWord ?? "I"}
-                </motion.span>
-              </AnimatePresence>
-            </div>
 
-            <p className="mt-4 font-mono text-xs text-zinc-500">
-              {snapshot?.phase === "idle"
-                ? "Press Play and speak each displayed word aloud"
+          <p className="mt-4 font-mono text-xs text-zinc-500">
+            {snapshot?.phase === "idle"
+              ? "Press Play and speak each displayed word aloud"
+              : isAtMaxSpeed
+                ? `Top speed · repeating automatically · Word ${(snapshot?.currentWordIndex ?? 0) + 1} of ${snapshot?.totalWords ?? 8}`
                 : `Word ${(snapshot?.currentWordIndex ?? 0) + 1} of ${snapshot?.totalWords ?? 8}`}
-            </p>
-          </div>
-        )}
+          </p>
+        </div>
 
         <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-zinc-900">
           <div
-            className="h-full bg-blue-500 transition-[width] duration-75 ease-linear"
+            className={`h-full transition-[width] duration-75 ease-linear ${
+              isAtMaxSpeed ? "bg-emerald-500" : "bg-blue-500"
+            }`}
             style={{
               width: `${Math.round((snapshot?.roundProgress ?? 0) * 100)}%`,
             }}
@@ -181,7 +156,7 @@ export function InteractiveDemo() {
             ) : (
               <>
                 <Play className="h-3.5 w-3.5" />
-                {isPaused ? "Resume" : isCompleted ? "Replay" : "Try Demo"}
+                {isPaused ? "Resume" : "Try Demo"}
               </>
             )}
           </button>

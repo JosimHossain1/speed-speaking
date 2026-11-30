@@ -59,6 +59,12 @@ export interface SpeedEngineConfig {
   difficulty: Difficulty;
   roundTransitionMs?: number;
   stopAtMinDuration?: boolean;
+  /**
+   * When true (default), once word duration reaches minDurationMs (top speed),
+   * the engine automatically repeats the sentence continuously at that top speed
+   * until the user explicitly stops the session.
+   */
+  continuousAtMinDuration?: boolean;
   autoPauseOnHidden?: boolean;
 }
 
@@ -100,10 +106,12 @@ export interface SpeedEngineSnapshot {
   nextRound: number | null;
   nextRoundDurationMs: number | null;
   currentWordDurationMs: number;
+  isAtMaxSpeed: boolean;
+  continuousAtMinDuration: boolean;
   difficulty: Difficulty;
   wordProgress: number; // 0..1 within current word
   roundProgress: number; // 0..1 within current round
-  overallProgress: number; // 0..1 across planned total rounds
+  overallProgress: number; // 0..1 progress toward top speed
   plannedTotalRounds: number;
   completedRounds: number;
   totalWordsDisplayed: number;
