@@ -4,20 +4,45 @@ import React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { EyeOff, Pause } from "lucide-react";
 import type { SpeedEngineSnapshot } from "@/lib/speed-engine";
+import type { VoiceLiveState } from "@/lib/audio";
+import { VoiceActivityPulse } from "./VoiceActivityPulse";
 
 export function WordStage({
   snapshot,
+  voiceState,
+  onEnableMic,
 }: {
   snapshot: SpeedEngineSnapshot | null;
+  voiceState: VoiceLiveState;
+  onEnableMic: () => void;
 }) {
   const isPaused = snapshot?.phase === "paused";
   const durationMs = snapshot?.currentWordDurationMs ?? 2000;
-  // Disable animated exit/enter wait at ultra-high speeds (<250ms) so words never lag behind the clock
   const useInstantSwap = durationMs < 250;
+
+  // Subtle ambient vocal glow scale driven by real mic volume (0..1)
+  const haloScale =
+    voiceState.status === "active"
+      ? 1 + Math.min(0.35, voiceState.volumeLevel * 0.35)
+      : 1;
+  const haloOpacity =
+    voiceState.status === "active" && voiceState.isSpeaking
+      ? Math.min(0.28, 0.08 + voiceState.volumeLevel * 0.22)
+      : 0;
 
   return (
     <main className="relative flex-1 flex flex-col items-center justify-center px-6 text-center">
-      <div className="w-full max-w-5xl flex flex-col items-center justify-center">
+      {/* Ambient subtle vocal pulse ring behind center word */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute h-64 w-64 sm:h-80 sm:w-80 rounded-full border border-emerald-400/40 bg-emerald-500/10 blur-2xl transition-all duration-100"
+        style={{
+          transform: `scale(${haloScale})`,
+          opacity: haloOpacity,
+        }}
+      />
+
+      <div className="relative z-10 w-full max-w-5xl flex flex-col items-center justify-center">
         <div className="min-h-[140px] sm:min-h-[190px] flex items-center justify-center">
           {useInstantSwap ? (
             <span
@@ -54,6 +79,8 @@ export function WordStage({
           />
         </div>
 
+        <VoiceActivityPulse voiceState={voiceState} onEnableMic={onEnableMic} />
+
         <p className="mt-4 sm:hidden font-mono text-xs text-zinc-500">
           {(snapshot?.currentWordIndex ?? 0) + 1} of {snapshot?.totalWords ?? 1}
         </p>
@@ -63,7 +90,7 @@ export function WordStage({
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="absolute bottom-8 flex flex-col items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/95 px-6 py-4 shadow-2xl"
+          className="absolute bottom-8 z-20 flex flex-col items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/95 px-6 py-4 shadow-2xl"
         >
           <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
             {snapshot?.pauseReason === "visibility" ? (

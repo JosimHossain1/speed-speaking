@@ -6,7 +6,9 @@ import type { SessionSummary } from "@/lib/speed-engine";
 import { practiceApi } from "@/lib/api/services";
 import { useAuthStore } from "@/store/authStore";
 import { usePracticeStore } from "@/store/practiceStore";
+import { useAudioClipStore } from "@/store/audioClipStore";
 import { useSpeedEngine } from "@/hooks/useSpeedEngine";
+import { useVoiceMonitor } from "@/hooks/useVoiceMonitor";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useScrollLock } from "@/hooks/useScrollLock";
 import { PracticeHud } from "@/components/practice/PracticeHud";
@@ -17,6 +19,7 @@ export default function ActivePracticePage() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const { config, setLastResult } = usePracticeStore();
+  const setAudioMetrics = useAudioClipStore((s) => s.setMetrics);
 
   const backendSessionIdRef = useRef<string | null>(null);
   const finalizingRef = useRef(false);
@@ -27,6 +30,16 @@ export default function ActivePracticePage() {
   const hasValidSentence = Boolean(
     config.sentenceText && config.sentenceText.trim().length >= 2
   );
+
+  const {
+    liveState: voiceState,
+    enableMic,
+    toggleMic,
+    resetTracking,
+    notifyWordDisplayed,
+    notifyRoundCompleted,
+    finalizeSession,
+  } = useVoiceMonitor(config.micEnabled ?? true);
 
   useEffect(() => {
     if (!hasValidSentence) {
@@ -63,6 +76,9 @@ export default function ActivePracticePage() {
       if (finalizingRef.current) return;
       finalizingRef.current = true;
 
+      const voiceMetrics = await finalizeSession();
+      setAudioMetrics(voiceMetrics);
+
       let savedToAccount = false;
       const sessionId = backendSessionIdRef.current;
 
@@ -74,7 +90,6 @@ export default function ActivePracticePage() {
             fastestIntervalMs: summary.fastestIntervalMs,
             totalDurationMs: summary.totalDurationMs,
             status: summary.status,
-            // Persist up to 100 detailed round snapshots while keeping full totals accurate
             rounds: summary.rounds.slice(0, 100),
           });
           savedToAccount = true;
@@ -90,11 +105,20 @@ export default function ActivePracticePage() {
         savedSessionId: sessionId,
         savedToAccount,
         completedAtIso: new Date().toISOString(),
+        voiceCoveragePct: voiceMetrics?.voiceCoveragePct ?? null,
       });
 
       router.replace("/practice/results");
     },
-    [user, config.topicName, config.topicSlug, setLastResult, router]
+    [
+      finalizeSession,
+      setAudioMetrics,
+      user,
+      config.topicName,
+      config.topicSlug,
+      setLastResult,
+      router,
+    ]
   );
 
   const engineConfig = useMemo(
@@ -119,10 +143,14 @@ export default function ActivePracticePage() {
     config: engineConfig,
     autoStart: true,
     callbacks: {
+      onWordChange: (_word, wordIndex, round, durationMs) => {
+        notifyWordDisplayed(round, wordIndex, durationMs);
+      },
       onRoundComplete: (round) => {
+        notifyRoundCompleted(round.roundNumber, round.wordDurationMs);
+
         const sessionId = backendSessionIdRef.current;
         const now = Date.now();
-        // Throttle mid-session DB syncs to avoid flooding API during ultra-fast 1ms loops
         if (
           user &&
           sessionId &&
@@ -144,6 +172,24 @@ export default function ActivePracticePage() {
     },
   });
 
+  // Once mic becomes active mid-round (e.g. after browser permission prompt), attach to current word immediately
+  useEffect(() => {
+    if (voiceState.status === "active" && snapshot?.phase === "running") {
+      notifyWordDisplayed(
+        snapshot.currentRound,
+        snapshot.currentWordIndex,
+        snapshot.currentWordDurationMs
+      );
+    }
+    // Only trigger when status transitions to active
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voiceState.status]);
+
+  const handleRestart = useCallback(() => {
+    resetTracking();
+    restart();
+  }, [resetTracking, restart]);
+
   const handleExit = useCallback(() => {
     const engine = getEngine();
     if (!engine) {
@@ -161,13 +207,18 @@ export default function ActivePracticePage() {
     stop();
   }, [getEngine, stop, router]);
 
+  const handleToggleMic = useCallback(() => {
+    void toggleMic();
+  }, [toggleMic]);
+
   const shortcuts = useMemo(
     () => ({
       Space: togglePause,
-      r: restart,
+      r: handleRestart,
+      m: handleToggleMic,
       Escape: handleExit,
     }),
-    [togglePause, restart, handleExit]
+    [togglePause, handleRestart, handleToggleMic, handleExit]
   );
 
   useKeyboardShortcuts(shortcuts, { enabled: true, blockScrollKeys: true });
@@ -187,15 +238,21 @@ export default function ActivePracticePage() {
         onExit={handleExit}
       />
 
-      <WordStage snapshot={snapshot} />
+      <WordStage
+        snapshot={snapshot}
+        voiceState={voiceState}
+        onEnableMic={() => void enableMic()}
+      />
 
       <PracticeControls
         topicName={config.topicName}
         sentenceText={config.sentenceText}
         isPaused={snapshot?.phase === "paused"}
         completedRounds={snapshot?.completedRounds ?? 0}
+        voiceState={voiceState}
         onTogglePause={togglePause}
-        onRestart={restart}
+        onRestart={handleRestart}
+        onToggleMic={handleToggleMic}
       />
     </div>
   );

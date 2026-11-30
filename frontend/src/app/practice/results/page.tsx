@@ -17,12 +17,14 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { RoundProgressionBars } from "@/components/practice/RoundProgressionBars";
+import { AudioComparisonCard } from "@/components/practice/AudioComparisonCard";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Badge, DifficultyBadge } from "@/components/ui/Badge";
 import { StatCard } from "@/components/ui/StatCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { usePracticeStore } from "@/store/practiceStore";
+import { useAudioClipStore } from "@/store/audioClipStore";
 import { useAuthStore } from "@/store/authStore";
 import { formatDurationMs, formatSpeedMs } from "@/lib/utils/cn";
 
@@ -30,6 +32,7 @@ export default function SessionResultsPage() {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const lastResult = usePracticeStore((s) => s.lastResult);
+  const audioMetrics = useAudioClipStore((s) => s.metrics);
 
   if (!lastResult) {
     return (
@@ -144,6 +147,8 @@ export default function SessionResultsPage() {
             className="col-span-2 lg:col-span-1"
           />
         </div>
+
+        <AudioComparisonCard metrics={audioMetrics} />
 
         <RoundProgressionBars
           rounds={lastResult.rounds}

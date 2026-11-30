@@ -2,7 +2,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Play, Sliders } from "lucide-react";
+import { Mic, MicOff, Play, Sliders } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { SentencePicker } from "@/components/practice/SentencePicker";
 import { WordTokensPreview } from "@/components/practice/WordTokensPreview";
@@ -62,6 +62,9 @@ function PracticeSetupContent() {
     config.minDurationMs
   );
   const [maxRounds, setMaxRounds] = useState<number>(config.maxRounds);
+  const [micEnabled, setMicEnabled] = useState<boolean>(
+    config.micEnabled ?? true
+  );
 
   useEffect(() => {
     const s = user?.settings;
@@ -273,6 +276,7 @@ function PracticeSetupContent() {
       reductionMs: safeReduction,
       minDurationMs: safeMin,
       maxRounds: safeRounds,
+      micEnabled,
     });
 
     router.push("/practice/session");
@@ -357,6 +361,51 @@ function PracticeSetupContent() {
 
             <RoundSchedulePreview schedule={schedulePreview} />
 
+            {/* Live Mic & Local Audio Replay Toggle */}
+            <button
+              type="button"
+              onClick={() => setMicEnabled((prev) => !prev)}
+              className={`w-full flex items-center justify-between gap-3 rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
+                micEnabled
+                  ? "border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/50 dark:bg-emerald-950/20"
+                  : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950"
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <span
+                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                    micEnabled
+                      ? "bg-emerald-600 text-white"
+                      : "bg-zinc-100 dark:bg-zinc-800 text-zinc-500"
+                  }`}
+                >
+                  {micEnabled ? (
+                    <Mic className="h-4 w-4" />
+                  ) : (
+                    <MicOff className="h-4 w-4" />
+                  )}
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                    Live Mic Pulse &amp; Audio Replay
+                  </p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">
+                    Hear your Round 1 vs. fastest round side-by-side. Stays 100%
+                    local in your browser.
+                  </p>
+                </div>
+              </div>
+              <span
+                className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                  micEnabled
+                    ? "bg-emerald-600 text-white"
+                    : "bg-zinc-200 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
+                }`}
+              >
+                {micEnabled ? "On" : "Off"}
+              </span>
+            </button>
+
             <Button
               size="lg"
               className="w-full"
@@ -378,9 +427,13 @@ function PracticeSetupContent() {
               </kbd>{" "}
               Restart ·{" "}
               <kbd className="rounded border border-zinc-300 dark:border-zinc-700 px-1.5 py-0.5 font-mono text-[10px]">
+                M
+              </kbd>{" "}
+              Mic ·{" "}
+              <kbd className="rounded border border-zinc-300 dark:border-zinc-700 px-1.5 py-0.5 font-mono text-[10px]">
                 Esc
               </kbd>{" "}
-              Exit
+              Stop
             </p>
           </Card>
         </div>

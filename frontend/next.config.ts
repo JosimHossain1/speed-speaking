@@ -16,6 +16,7 @@ const cspDirectives = [
   "default-src 'self'",
   `connect-src 'self' ${apiOrigin}`,
   "img-src 'self' data: blob:",
+  "media-src 'self' blob:",
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline'",
   isProd

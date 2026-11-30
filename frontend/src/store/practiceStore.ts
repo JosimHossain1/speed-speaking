@@ -19,6 +19,7 @@ export interface ActivePracticeConfig {
   minDurationMs: number;
   maxRounds: number;
   roundTransitionMs: number;
+  micEnabled: boolean;
 }
 
 export interface LastSessionResult extends SessionSummary {
@@ -27,6 +28,7 @@ export interface LastSessionResult extends SessionSummary {
   savedSessionId: string | null;
   savedToAccount: boolean;
   completedAtIso: string;
+  voiceCoveragePct?: number | null;
 }
 
 interface PracticeState {
@@ -50,6 +52,7 @@ const DEFAULT_CONFIG: ActivePracticeConfig = {
   minDurationMs: SPEED_PROFILES.INTERMEDIATE.minDurationMs,
   maxRounds: SPEED_PROFILES.INTERMEDIATE.maxRounds,
   roundTransitionMs: 0,
+  micEnabled: true,
 };
 
 export const usePracticeStore = create<PracticeState>()(
@@ -92,6 +95,7 @@ export const usePracticeStore = create<PracticeState>()(
             reductionMs: 200,
             minDurationMs: 200,
             roundTransitionMs: 0,
+            micEnabled: state.config.micEnabled ?? true,
           },
         };
       },
