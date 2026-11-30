@@ -2,12 +2,10 @@
 
 import { create } from "zustand";
 import { authApi } from "@/lib/api/services";
-import { getStoredToken, setStoredToken } from "@/lib/api/client";
 import type { User, UserSettings } from "@/types";
 
 interface AuthState {
   user: User | null;
-  token: string | null;
   isLoading: boolean;
   isInitialized: boolean;
   initialize: () => Promise<void>;
@@ -20,34 +18,25 @@ interface AuthState {
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
-  token: null,
   isLoading: false,
   isInitialized: false,
 
   initialize: async () => {
     if (get().isInitialized) return;
-    const stored = getStoredToken();
-    if (!stored) {
-      set({ user: null, token: null, isInitialized: true, isLoading: false });
-      return;
-    }
-
-    set({ isLoading: true, token: stored });
+    set({ isLoading: true });
     try {
       const user = await authApi.me();
-      set({ user, token: stored, isLoading: false, isInitialized: true });
+      set({ user, isLoading: false, isInitialized: true });
     } catch {
-      setStoredToken(null);
-      set({ user: null, token: null, isLoading: false, isInitialized: true });
+      set({ user: null, isLoading: false, isInitialized: true });
     }
   },
 
   login: async (email, password) => {
     set({ isLoading: true });
     try {
-      const { user, token } = await authApi.login({ email, password });
-      setStoredToken(token);
-      set({ user, token, isLoading: false, isInitialized: true });
+      const { user } = await authApi.login({ email, password });
+      set({ user, isLoading: false, isInitialized: true });
     } catch (err) {
       set({ isLoading: false });
       throw err;
@@ -57,9 +46,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   register: async (name, email, password) => {
     set({ isLoading: true });
     try {
-      const { user, token } = await authApi.register({ name, email, password });
-      setStoredToken(token);
-      set({ user, token, isLoading: false, isInitialized: true });
+      const { user } = await authApi.register({ name, email, password });
+      set({ user, isLoading: false, isInitialized: true });
     } catch (err) {
       set({ isLoading: false });
       throw err;
@@ -70,10 +58,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       await authApi.logout();
     } catch {
-      // Stateless logout continues locally even if server unreachable
+      // Clear local session state even if network is offline
     }
-    setStoredToken(null);
-    set({ user: null, token: null });
+    set({ user: null });
   },
 
   setUser: (user) => set({ user }),

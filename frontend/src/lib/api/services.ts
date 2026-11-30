@@ -15,15 +15,15 @@ import type {
 
 export const authApi = {
   async register(input: { name: string; email: string; password: string }) {
-    const res = await apiRequest<{ user: User; token: string }>(
-      "/auth/register",
-      { method: "POST", body: input }
-    );
+    const res = await apiRequest<{ user: User }>("/auth/register", {
+      method: "POST",
+      body: input,
+    });
     return res.data;
   },
 
   async login(input: { email: string; password: string }) {
-    const res = await apiRequest<{ user: User; token: string }>("/auth/login", {
+    const res = await apiRequest<{ user: User }>("/auth/login", {
       method: "POST",
       body: input,
     });

@@ -1,8 +1,6 @@
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
 
-const TOKEN_STORAGE_KEY = "speed_speaking_token";
-
 export class ApiError extends Error {
   public readonly status: number;
   public readonly code: string;
@@ -21,35 +19,16 @@ export class ApiError extends Error {
   }
 }
 
-export function getStoredToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setStoredToken(token: string | null): void {
-  if (typeof window === "undefined") return;
-  try {
-    if (token) {
-      window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
-    } else {
-      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
-    }
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
 interface RequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   params?: Record<string, string | number | boolean | undefined | null>;
-  token?: string | null;
 }
 
+/**
+ * Reusable typed API client using HttpOnly cookie sessions (`credentials: "include"`)
+ * and `X-Requested-With` CSRF protection header — zero JWT exposure to localStorage.
+ */
 export async function apiRequest<T>(
   path: string,
   options: RequestOptions = {}
@@ -64,21 +43,17 @@ export async function apiRequest<T>(
     }
   }
 
-  const token = options.token !== undefined ? options.token : getStoredToken();
-
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
+    "X-Requested-With": "XMLHttpRequest",
   };
-
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
 
   let response: Response;
   try {
     response = await fetch(url.toString(), {
       method: options.method ?? "GET",
       headers,
+      credentials: "include",
       ...(options.body !== undefined
         ? { body: JSON.stringify(options.body) }
         : {}),
