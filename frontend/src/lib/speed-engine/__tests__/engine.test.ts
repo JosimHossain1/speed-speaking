@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, mock } from "bun:test";
 import {
   ProgressiveSpeedEngine,
   SPEED_PROFILES,
@@ -89,7 +89,7 @@ describe("ProgressiveSpeedEngine", () => {
   it("progresses word-by-word and reduces interval each round without drift", () => {
     const fake = createFakeClock(1000);
     let finalSummary: SessionSummary | null = null;
-    const roundCompleted = vi.fn();
+    const roundCompleted = mock(() => {});
 
     const engine = new ProgressiveSpeedEngine(
       {
@@ -218,7 +218,7 @@ describe("ProgressiveSpeedEngine", () => {
 
   it("supports restart and early stop cleanly", () => {
     const fake = createFakeClock(0);
-    const onEnd = vi.fn();
+    const onEnd = mock(() => {});
     const engine = new ProgressiveSpeedEngine(
       {
         sentence: "Alpha beta",

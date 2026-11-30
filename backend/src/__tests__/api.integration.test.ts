@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import http from "http";
 import { createApp } from "../app";
 import { prisma } from "../config/prisma";
