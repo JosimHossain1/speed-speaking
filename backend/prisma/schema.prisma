@@ -152,7 +152,7 @@ model UserSettings {
   defaultDifficulty          Difficulty      @default(INTERMEDIATE)
   preferredInitialDurationMs Int             @default(2000)
   speedReductionMs           Int             @default(200)
-  minDurationMs              Int             @default(100)
+  minDurationMs              Int             @default(200)
   maxRounds                  Int             @default(20)
   theme                      ThemePreference @default(SYSTEM)
   createdAt                  DateTime        @default(now())

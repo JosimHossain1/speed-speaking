@@ -251,8 +251,8 @@ function PracticeSetupContent() {
       Math.min(10000, Number(initialDurationMs) || 2000)
     );
     const safeMin = Math.max(
-      100,
-      Math.min(safeInitial, Number(minDurationMs) || 100)
+      200,
+      Math.min(safeInitial, Number(minDurationMs) || 200)
     );
     const safeReduction = Math.max(0, Math.min(1000, Number(reductionMs) || 0));
     const safeRounds = Math.max(1, Math.min(100, Number(maxRounds) || 20));
