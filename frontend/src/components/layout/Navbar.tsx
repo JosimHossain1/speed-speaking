@@ -16,6 +16,7 @@ import {
   Sun,
   User as UserIcon,
   X,
+  Zap,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { useThemeStore } from "@/store/themeStore";
@@ -26,6 +27,7 @@ const NAV_LINKS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/topics", label: "Topics", icon: Library },
   { href: "/practice/setup", label: "Practice", icon: Play },
+  { href: "/practice/quick-response", label: "Quick Drill", icon: Zap },
   { href: "/history", label: "History", icon: History },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
