@@ -15,7 +15,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { InteractiveDemo } from "@/components/landing/InteractiveDemo";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { TopicIcon } from "@/components/ui/TopicIcon";
+import { TopicCard } from "@/components/topics/TopicCard";
 import { topicsApi } from "@/lib/api/services";
 import type { Topic } from "@/types";
 
@@ -274,28 +274,7 @@ export default function LandingPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {topics.map((topic) => (
-            <Link
-              key={topic.slug}
-              href={`/practice/setup?topic=${topic.slug}`}
-              className="group"
-            >
-              <Card className="p-6 h-full transition-all duration-150 hover:border-zinc-400 dark:hover:border-zinc-600 hover:-translate-y-0.5">
-                <div className="flex items-start justify-between gap-3 mb-4">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 group-hover:bg-zinc-900 group-hover:text-white dark:group-hover:bg-zinc-100 dark:group-hover:text-zinc-950 transition-colors">
-                    <TopicIcon name={topic.icon} className="h-5 w-5" />
-                  </div>
-                  <span className="font-mono text-xs text-zinc-500">
-                    {topic.sentenceCount} sentences
-                  </span>
-                </div>
-                <h3 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                  {topic.name}
-                </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  {topic.description}
-                </p>
-              </Card>
-            </Link>
+            <TopicCard key={topic.slug} topic={topic} compact />
           ))}
         </div>
       </section>

@@ -2,11 +2,14 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Monitor, Moon, Sun, User as UserIcon } from "lucide-react";
+import { Monitor, Moon, Sun, User as UserIcon } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { SpeedProfileSelector } from "@/components/practice/SpeedProfileSelector";
+import { SpeedParametersForm } from "@/components/practice/SpeedParametersForm";
+import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { settingsApi } from "@/lib/api/services";
 import { useAuthStore } from "@/store/authStore";
 import { useThemeStore } from "@/store/themeStore";
@@ -116,33 +119,16 @@ export default function SettingsPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-3xl px-4 sm:px-6 py-10 sm:py-14 space-y-8">
-        <div className="space-y-1.5">
-          <p className="font-mono text-xs uppercase tracking-widest text-blue-600 dark:text-blue-400">
-            Preferences
-          </p>
-          <h1 className="font-serif text-3xl sm:text-4xl font-medium tracking-tight text-zinc-900 dark:text-zinc-50">
-            Practice & Workspace Settings
-          </h1>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            Customize your default progressive speed profile, appearance, and
-            account preferences.
-          </p>
-        </div>
+        <PageHeader
+          eyebrow="Preferences"
+          title="Practice & Workspace Settings"
+          description="Customize your default progressive speed profile, appearance, and account preferences."
+        />
 
         <form onSubmit={handleSave} className="space-y-6">
-          {error && (
-            <div className="rounded-xl border border-red-200 dark:border-red-900/70 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-300">
-              {error}
-            </div>
-          )}
-          {savedNotice && (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-300">
-              <Check className="h-4 w-4" />
-              {savedNotice}
-            </div>
-          )}
+          {error && <Alert variant="error">{error}</Alert>}
+          {savedNotice && <Alert variant="success">{savedNotice}</Alert>}
 
-          {/* Default Speed Profile */}
           <Card className="p-6 space-y-5">
             <div>
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
@@ -154,81 +140,30 @@ export default function SettingsPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {(["BEGINNER", "INTERMEDIATE", "ADVANCED"] as Difficulty[]).map(
-                (lvl) => {
-                  const prof = SPEED_PROFILES[lvl];
-                  const active = defaultDifficulty === lvl;
-                  return (
-                    <button
-                      key={lvl}
-                      type="button"
-                      onClick={() => applyPreset(lvl)}
-                      className={`rounded-xl border p-3.5 text-left transition-colors cursor-pointer ${
-                        active
-                          ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
-                          : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 hover:border-zinc-400"
-                      }`}
-                    >
-                      <p className="text-sm font-semibold">{prof.name}</p>
-                      <p
-                        className={`mt-1 font-mono text-xs ${
-                          active
-                            ? "text-zinc-300 dark:text-zinc-700"
-                            : "text-zinc-500"
-                        }`}
-                      >
-                        {prof.initialDurationMs}ms · -{prof.reductionMs}ms
-                      </p>
-                    </button>
-                  );
-                }
-              )}
-            </div>
+            <SpeedProfileSelector
+              value={defaultDifficulty}
+              onSelect={applyPreset}
+            />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-              <Input
-                label="Preferred initial speed (ms)"
-                type="number"
-                min={300}
-                max={10000}
-                step={50}
-                value={preferredInitialDurationMs}
-                onChange={(e) =>
-                  setPreferredInitialDurationMs(Number(e.target.value))
-                }
-              />
-              <Input
-                label="Speed reduction per round (ms)"
-                type="number"
-                min={0}
-                max={1000}
-                step={10}
-                value={speedReductionMs}
-                onChange={(e) => setSpeedReductionMs(Number(e.target.value))}
-              />
-              <Input
-                label="Minimum word duration (ms)"
-                type="number"
-                min={150}
-                max={5000}
-                step={50}
-                value={minDurationMs}
-                onChange={(e) => setMinDurationMs(Number(e.target.value))}
-              />
-              <Input
-                label="Default maximum rounds"
-                type="number"
-                min={1}
-                max={100}
-                step={1}
-                value={maxRounds}
-                onChange={(e) => setMaxRounds(Number(e.target.value))}
-              />
-            </div>
+            <SpeedParametersForm
+              values={{
+                initialDurationMs: preferredInitialDurationMs,
+                reductionMs: speedReductionMs,
+                minDurationMs,
+                maxRounds,
+              }}
+              onChange={(patch) => {
+                if (patch.initialDurationMs !== undefined)
+                  setPreferredInitialDurationMs(patch.initialDurationMs);
+                if (patch.reductionMs !== undefined)
+                  setSpeedReductionMs(patch.reductionMs);
+                if (patch.minDurationMs !== undefined)
+                  setMinDurationMs(patch.minDurationMs);
+                if (patch.maxRounds !== undefined) setMaxRounds(patch.maxRounds);
+              }}
+            />
           </Card>
 
-          {/* Theme Preference */}
           <Card className="p-6 space-y-4">
             <div>
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
@@ -272,7 +207,6 @@ export default function SettingsPage() {
             </div>
           </Card>
 
-          {/* Account Settings */}
           <Card className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">

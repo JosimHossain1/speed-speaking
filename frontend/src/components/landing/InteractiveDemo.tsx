@@ -1,23 +1,17 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Pause, Play, RotateCcw } from "lucide-react";
-import {
-  ProgressiveSpeedEngine,
-  type SpeedEngineSnapshot,
-} from "@/lib/speed-engine";
 import { Button } from "@/components/ui/Button";
+import { useSpeedEngine } from "@/hooks/useSpeedEngine";
 
 const DEMO_SENTENCE = "I want to improve my English speaking skills.";
 
 export function InteractiveDemo() {
-  const engineRef = useRef<ProgressiveSpeedEngine | null>(null);
-  const [snapshot, setSnapshot] = useState<SpeedEngineSnapshot | null>(null);
-
-  useEffect(() => {
-    const engine = new ProgressiveSpeedEngine({
+  const { snapshot, pause, resume, restart } = useSpeedEngine({
+    config: {
       sentence: DEMO_SENTENCE,
       initialDurationMs: 1400,
       reductionMs: 200,
@@ -26,15 +20,9 @@ export function InteractiveDemo() {
       difficulty: "INTERMEDIATE",
       roundTransitionMs: 900,
       autoPauseOnHidden: true,
-    });
-    engineRef.current = engine;
-    const unsub = engine.subscribe(setSnapshot);
-
-    return () => {
-      unsub();
-      engine.destroy();
-    };
-  }, []);
+    },
+    autoStart: false,
+  });
 
   const isRunning =
     snapshot?.phase === "running" || snapshot?.phase === "round_transition";
@@ -42,24 +30,22 @@ export function InteractiveDemo() {
   const isCompleted = snapshot?.phase === "completed";
 
   const handleToggle = () => {
-    const engine = engineRef.current;
-    if (!engine || !snapshot) return;
-    if (snapshot.phase === "idle" || snapshot.phase === "completed" || snapshot.phase === "stopped") {
-      engine.restart();
+    if (!snapshot) return;
+    if (
+      snapshot.phase === "idle" ||
+      snapshot.phase === "completed" ||
+      snapshot.phase === "stopped"
+    ) {
+      restart();
     } else if (snapshot.phase === "paused") {
-      engine.resume();
+      resume();
     } else {
-      engine.pause("manual");
+      pause();
     }
-  };
-
-  const handleRestart = () => {
-    engineRef.current?.restart();
   };
 
   return (
     <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-950 text-zinc-50 overflow-hidden shadow-lg">
-      {/* Top Bar */}
       <div className="flex items-center justify-between border-b border-zinc-800/90 px-5 py-3.5 text-xs">
         <div className="flex items-center gap-2.5">
           <span
@@ -78,10 +64,10 @@ export function InteractiveDemo() {
         <div className="flex items-center gap-4 font-mono text-zinc-300">
           <span>
             Round{" "}
-            <strong className="text-white">
-              {snapshot?.currentRound ?? 1}
-            </strong>
-            <span className="text-zinc-500">/{snapshot?.plannedTotalRounds ?? 5}</span>
+            <strong className="text-white">{snapshot?.currentRound ?? 1}</strong>
+            <span className="text-zinc-500">
+              /{snapshot?.plannedTotalRounds ?? 5}
+            </span>
           </span>
           <span className="rounded-md bg-zinc-900 border border-zinc-800 px-2 py-0.5 text-blue-400">
             {snapshot?.currentWordDurationMs ?? 1400} ms
@@ -89,7 +75,6 @@ export function InteractiveDemo() {
         </div>
       </div>
 
-      {/* Stage */}
       <div className="relative flex flex-col items-center justify-center min-h-[240px] sm:min-h-[270px] px-6 py-10 text-center">
         {snapshot?.phase === "round_transition" ? (
           <motion.div
@@ -117,7 +102,8 @@ export function InteractiveDemo() {
               Reached {snapshot?.fastestIntervalMs} ms/word
             </p>
             <p className="text-sm text-zinc-400 max-w-md">
-              Notice how the exact same sentence felt faster and smoother by round five.
+              Notice how the exact same sentence felt faster and smoother by
+              round five.
             </p>
           </div>
         ) : (
@@ -147,7 +133,6 @@ export function InteractiveDemo() {
           </div>
         )}
 
-        {/* Word cadence hairline */}
         <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-zinc-900">
           <div
             className="h-full bg-blue-500 transition-[width] duration-75 ease-linear"
@@ -158,7 +143,6 @@ export function InteractiveDemo() {
         </div>
       </div>
 
-      {/* Sentence Strip & Controls */}
       <div className="border-t border-zinc-800/90 bg-zinc-900/50 px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-xs">
           {(snapshot?.words ?? DEMO_SENTENCE.split(" ")).map((word, idx) => {
@@ -203,7 +187,7 @@ export function InteractiveDemo() {
           </button>
           <button
             type="button"
-            onClick={handleRestart}
+            onClick={restart}
             className="inline-flex items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900 text-zinc-300 hover:text-white hover:bg-zinc-800 h-8 w-8 transition-colors cursor-pointer"
             aria-label="Restart demo"
             title="Restart demo"

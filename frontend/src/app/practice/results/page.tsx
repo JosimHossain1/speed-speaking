@@ -16,9 +16,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
+import { RoundProgressionBars } from "@/components/practice/RoundProgressionBars";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Badge, DifficultyBadge } from "@/components/ui/Badge";
+import { StatCard } from "@/components/ui/StatCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { usePracticeStore } from "@/store/practiceStore";
 import { useAuthStore } from "@/store/authStore";
@@ -51,15 +53,6 @@ export default function SessionResultsPage() {
     );
   }
 
-  const speedGainMs =
-    lastResult.fastestIntervalMs !== null
-      ? Math.max(0, lastResult.initialDurationMs - lastResult.fastestIntervalMs)
-      : 0;
-  const speedGainPct =
-    lastResult.fastestIntervalMs && lastResult.initialDurationMs > 0
-      ? Math.round((speedGainMs / lastResult.initialDurationMs) * 100)
-      : 0;
-
   const performanceSummary =
     lastResult.status === "COMPLETED" && lastResult.completedRounds > 0
       ? `You completed all ${lastResult.completedRounds} progressive rounds and accelerated your speaking cadence from ${lastResult.initialDurationMs} ms down to ${lastResult.fastestIntervalMs ?? lastResult.initialDurationMs} ms per word.`
@@ -70,7 +63,6 @@ export default function SessionResultsPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-4xl px-4 sm:px-6 py-10 sm:py-14 space-y-8">
-        {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -105,7 +97,6 @@ export default function SessionResultsPage() {
           ) : null}
         </div>
 
-        {/* Practiced Sentence Quote */}
         <Card className="p-6 bg-white dark:bg-zinc-900/90">
           <p className="font-mono text-[11px] uppercase tracking-widest text-zinc-400 mb-2">
             Practiced Sentence
@@ -114,127 +105,52 @@ export default function SessionResultsPage() {
             &ldquo;{lastResult.sentence}&rdquo;
           </p>
           <p className="mt-2 font-mono text-xs text-zinc-500">
-            {lastResult.words.length} words · Start {lastResult.initialDurationMs}ms · -{lastResult.reductionMs}ms/round · Min {lastResult.minDurationMs}ms
+            {lastResult.words.length} words · Start {lastResult.initialDurationMs}
+            ms · -{lastResult.reductionMs}ms/round · Min{" "}
+            {lastResult.minDurationMs}ms
           </p>
         </Card>
 
-        {/* Key Metrics Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-          <Card className="p-5 space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-              <Layers className="h-3.5 w-3.5" />
-              Completed Rounds
-            </div>
-            <p className="font-mono text-2xl sm:text-3xl font-semibold text-zinc-900 dark:text-zinc-50">
-              {lastResult.completedRounds}
-            </p>
-          </Card>
-
-          <Card className="p-5 space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-              <Gauge className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-              Fastest Interval
-            </div>
-            <p className="font-mono text-2xl sm:text-3xl font-semibold text-blue-600 dark:text-blue-400">
-              {formatSpeedMs(lastResult.fastestIntervalMs)}
-            </p>
-          </Card>
-
-          <Card className="p-5 space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-              <Award className="h-3.5 w-3.5" />
-              Highest Round
-            </div>
-            <p className="font-mono text-2xl sm:text-3xl font-semibold text-zinc-900 dark:text-zinc-50">
-              {lastResult.highestCompletedRound > 0
+          <StatCard
+            label="Completed Rounds"
+            value={lastResult.completedRounds}
+            icon={<Layers className="h-3.5 w-3.5" />}
+          />
+          <StatCard
+            label="Fastest Interval"
+            value={formatSpeedMs(lastResult.fastestIntervalMs)}
+            icon={<Gauge className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />}
+            accent
+          />
+          <StatCard
+            label="Highest Round"
+            value={
+              lastResult.highestCompletedRound > 0
                 ? `#${lastResult.highestCompletedRound}`
-                : "—"}
-            </p>
-          </Card>
-
-          <Card className="p-5 space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-              <MessageSquareText className="h-3.5 w-3.5" />
-              Words Displayed
-            </div>
-            <p className="font-mono text-2xl sm:text-3xl font-semibold text-zinc-900 dark:text-zinc-50">
-              {lastResult.totalWordsDisplayed}
-            </p>
-          </Card>
-
-          <Card className="p-5 space-y-1.5 col-span-2 lg:col-span-1">
-            <div className="flex items-center gap-1.5 text-xs text-zinc-500">
-              <Clock className="h-3.5 w-3.5" />
-              Active Duration
-            </div>
-            <p className="font-mono text-2xl sm:text-3xl font-semibold text-zinc-900 dark:text-zinc-50">
-              {formatDurationMs(lastResult.totalDurationMs)}
-            </p>
-          </Card>
+                : "—"
+            }
+            icon={<Award className="h-3.5 w-3.5" />}
+          />
+          <StatCard
+            label="Words Displayed"
+            value={lastResult.totalWordsDisplayed}
+            icon={<MessageSquareText className="h-3.5 w-3.5" />}
+          />
+          <StatCard
+            label="Active Duration"
+            value={formatDurationMs(lastResult.totalDurationMs)}
+            icon={<Clock className="h-3.5 w-3.5" />}
+            className="col-span-2 lg:col-span-1"
+          />
         </div>
 
-        {/* Round-by-Round Progression */}
-        {lastResult.rounds.length > 0 && (
-          <Card className="p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                  Round-by-Round Speed Progression
-                </h2>
-                <p className="text-xs text-zinc-500">
-                  Lower millisecond intervals indicate faster spoken responsiveness.
-                </p>
-              </div>
-              {speedGainMs > 0 && (
-                <Badge variant="accent">
-                  -{speedGainMs} ms ({speedGainPct}% faster)
-                </Badge>
-              )}
-            </div>
+        <RoundProgressionBars
+          rounds={lastResult.rounds}
+          initialDurationMs={lastResult.initialDurationMs}
+          fastestIntervalMs={lastResult.fastestIntervalMs}
+        />
 
-            <div className="space-y-2.5 max-h-[320px] overflow-y-auto pr-1">
-              {lastResult.rounds.map((r) => {
-                const barPct = Math.max(
-                  12,
-                  Math.round(
-                    (r.wordDurationMs / Math.max(1, lastResult.initialDurationMs)) *
-                      100
-                  )
-                );
-                return (
-                  <div
-                    key={r.roundNumber}
-                    className="grid grid-cols-12 items-center gap-3 text-xs"
-                  >
-                    <span className="col-span-3 sm:col-span-2 font-mono text-zinc-500">
-                      Round {r.roundNumber}
-                    </span>
-                    <div className="col-span-6 sm:col-span-7 h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${
-                          r.completed
-                            ? "bg-zinc-900 dark:bg-blue-500"
-                            : "bg-zinc-400 dark:bg-zinc-600"
-                        }`}
-                        style={{ width: `${barPct}%` }}
-                      />
-                    </div>
-                    <span className="col-span-3 text-right font-mono font-medium text-zinc-800 dark:text-zinc-200">
-                      {r.wordDurationMs} ms
-                      {!r.completed && (
-                        <span className="ml-1 text-[10px] text-zinc-400">
-                          (partial)
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </Card>
-        )}
-
-        {/* Guest Prompt */}
         {!user && (
           <Card className="p-5 sm:p-6 border-blue-200 dark:border-blue-900/70 bg-blue-50/50 dark:bg-blue-950/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
@@ -244,7 +160,8 @@ export default function SessionResultsPage() {
                   Save your speaking progress automatically
                 </p>
                 <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                  Create a free account to keep your history, track fastest intervals per topic, and store custom sentences.
+                  Create a free account to keep your history, track fastest
+                  intervals per topic, and store custom sentences.
                 </p>
               </div>
             </div>
@@ -254,12 +171,8 @@ export default function SessionResultsPage() {
           </Card>
         )}
 
-        {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-3 pt-2">
-          <Button
-            size="lg"
-            onClick={() => router.push("/practice/session")}
-          >
+          <Button size="lg" onClick={() => router.push("/practice/session")}>
             <RotateCcw className="h-4 w-4" />
             Practice Again
           </Button>
