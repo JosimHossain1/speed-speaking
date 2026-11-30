@@ -81,6 +81,19 @@ export const usePracticeStore = create<PracticeState>()(
     }),
     {
       name: "speed-speaking-practice-store",
+      version: 2,
+      migrate: (persistedState: unknown) => {
+        const state = persistedState as Partial<PracticeState> | undefined;
+        if (!state?.config) return { config: DEFAULT_CONFIG, lastResult: null };
+        return {
+          ...state,
+          config: {
+            ...state.config,
+            reductionMs: 200,
+            roundTransitionMs: 0,
+          },
+        };
+      },
     }
   )
 );

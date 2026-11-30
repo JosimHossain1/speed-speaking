@@ -27,15 +27,15 @@ function createFakeClock(startTime = 0) {
 }
 
 describe("Speed profiles & calculations", () => {
-  it("defines exact Beginner, Intermediate, and Advanced profiles", () => {
+  it("defines exact Beginner, Intermediate, and Advanced profiles with 200ms step-down", () => {
     expect(SPEED_PROFILES.BEGINNER.initialDurationMs).toBe(2500);
-    expect(SPEED_PROFILES.BEGINNER.reductionMs).toBe(100);
+    expect(SPEED_PROFILES.BEGINNER.reductionMs).toBe(200);
 
     expect(SPEED_PROFILES.INTERMEDIATE.initialDurationMs).toBe(2000);
-    expect(SPEED_PROFILES.INTERMEDIATE.reductionMs).toBe(50);
+    expect(SPEED_PROFILES.INTERMEDIATE.reductionMs).toBe(200);
 
-    expect(SPEED_PROFILES.ADVANCED.initialDurationMs).toBe(2000);
-    expect(SPEED_PROFILES.ADVANCED.reductionMs).toBe(10);
+    expect(SPEED_PROFILES.ADVANCED.initialDurationMs).toBe(1600);
+    expect(SPEED_PROFILES.ADVANCED.reductionMs).toBe(200);
   });
 
   it("tokenizes sentences while preserving punctuation", () => {
